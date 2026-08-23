@@ -77,9 +77,12 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
 
             Integer batchId = template.getId(); // 用母版ID作为batchId
 
-            // 2️⃣ 批量插入所有用户的行
+            // 2️⃣ 批量插入所有用户的行（跳过当前管理员，管理员通过母版已在系统通知页面可见）
             List<Notification> userNotifications = new ArrayList<>();
             for (User user : allUsers) {
+                if (user.getId().equals(adminId)) {
+                    continue;
+                }
                 Notification copy = new Notification();
                 BeanUtils.copyProperties(notification, copy);
                 copy.setUserId(user.getId());
@@ -109,17 +112,6 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
             notification.setBatchId(null);
             notificationMapper.insert(notification);
             log.info("📨 通知已发送给用户: {}", notification.getUserId());
-
-            // ✅ 管理员也复制一条（用于在系统通知页面看到）
-            if (adminId != null && !adminId.equals(notification.getUserId())) {
-                Notification adminCopy = new Notification();
-                BeanUtils.copyProperties(notification, adminCopy);
-                adminCopy.setUserId(adminId);
-                adminCopy.setBatchId(notification.getId());
-                adminCopy.setIsRead(1);
-                notificationMapper.insert(adminCopy);
-                log.info("📨 通知已复制给管理员: {}", adminId);
-            }
         }
     }
     @Override

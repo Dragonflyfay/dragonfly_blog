@@ -77,7 +77,11 @@ public interface NotificationMapper {
             "(SELECT COUNT(*) FROM notification n2 WHERE n2.batch_id = n.id) AS recipient_count " +
             "FROM notification n " +
             "WHERE n.type = 5 " +
-            "AND n.user_id=0 " +  //  只查母版（id = batch_id）
+            "AND (" +
+            "  (n.user_id = 0 AND (n.batch_id IS NULL OR n.id = n.batch_id)) " +
+            "  OR " +
+            "  (n.user_id != 0 AND n.batch_id IS NULL)" +
+            ") " +
             "ORDER BY n.create_time DESC")
     List<Notification> findSystemNotifications();
 

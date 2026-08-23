@@ -17,7 +17,7 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
  * @date 2026/4/22 20:39
  */
 @Documented  // 注解被javadoc工具所生成文档,元注解
-@Target({ FIELD})//元注解描述注解的用法位置  filed属性方法
+@Target({ FIELD})//元注解描述注解的用法位置  field属性方法是
 @Retention(RUNTIME)//元注解，描述注解的保留时间，生命周期
 @Constraint(
         validatedBy = { StateValidation.class}//确定提供校验规则的类

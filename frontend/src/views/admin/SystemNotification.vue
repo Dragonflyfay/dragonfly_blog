@@ -42,7 +42,15 @@ const getList = async () => {
   loading.value = true
   try {
     const res = await request.get('/admin/notifications')
-    notifications.value = res.data || []
+    const list = res.data || []
+    // 按 title+content+createTime 去重，防止旧数据导致重复显示
+    const seen = new Set()
+    notifications.value = list.filter((item) => {
+      const key = `${item.title || ''}|${item.content || ''}|${item.createTime}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   } catch (error) {
     console.error('获取通知列表失败:', error)
   } finally {
@@ -157,7 +165,7 @@ onMounted(getList)
             {{ item.priority === 'urgent' ? '🔴' : item.priority === 'important' ? '🟡' : '🔵' }}
           </span>
           <div class="noti-content">
-            <h4>{{ item.title || item.content }}</h4>
+            <h4 v-if="item.title">{{ item.title }}</h4>
             <p>{{ item.content }}</p>
             <div class="noti-meta">
               <span>📌 {{ item.userId === 0 ? '全部用户' : `指定用户 ID:${item.userId}` }}</span>
