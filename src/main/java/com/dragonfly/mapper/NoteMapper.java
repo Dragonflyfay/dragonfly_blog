@@ -122,4 +122,12 @@ public interface NoteMapper {
     // 按日期统计笔记数
     @Select("SELECT COUNT(*) FROM note WHERE DATE(create_time) = #{date}")
     int countByDate(@Param("date") LocalDate date);
+    /**
+     * 查询所有已发布的笔记（用于 ES 重建索引）
+     */
+    @Select("SELECT n.*, COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name, u.user_pic AS create_user_avatar " +
+            "FROM note n LEFT JOIN user u ON n.create_user = u.id " +
+            "WHERE n.state = '已发布' " +
+            "ORDER BY n.create_time DESC")
+    List<Note> listAllPublished();
 }

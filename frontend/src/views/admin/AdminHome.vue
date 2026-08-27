@@ -599,6 +599,7 @@ onBeforeUnmount(() => {
   padding: 20px 24px;
   background: linear-gradient(145deg, #f5f0ff 0%, #e8ddf8 40%, #fce4ec 100%);
   min-height: calc(100vh - 120px);
+  overflow: hidden;
 }
 
 // ===== 顶部 =====
@@ -709,7 +710,9 @@ onBeforeUnmount(() => {
 // ===== 统计卡片 =====
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
   gap: 16px;
   margin-bottom: 16px;
 }

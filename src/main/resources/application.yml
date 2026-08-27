@@ -23,8 +23,8 @@ spring:
       max-request-size: 500MB
   elasticsearch:
     uris: http://localhost:9200
-    connection-timeout: 5s
-    socket-timeout: 30s
+    connection-timeout: 5000
+    socket-timeout: 30000
 #    level:
 #          # 开发环境：只打印 SQL，不打印参数和结果
 #          com.yourpackage.mapper: DEBUG

@@ -42,6 +42,8 @@ import {
 } from '@/api/note'
 import { userInfoService, userListService } from '@/api/user.js'
 import useUserInfoStore from '@/stores/userInfo.js'
+//搜索
+import { searchNotesService } from '@/api/search.js'
 import logoImg from '@/assets/logo.png'
 // 导入评论子组件
 import CommentItem from '@/components/CommentItem.vue'
@@ -546,7 +548,7 @@ const fetchUserInfo = async (userId) => {
   return null
 }
 
-// 加载笔记数据
+// 加载笔记数据（使用 ES 搜索）
 const loadNotes = async () => {
   if (loading.value || !hasMore.value) return
 
@@ -562,17 +564,22 @@ const loadNotes = async () => {
       pageNum: pageNum.value,
       pageSize: pageSize.value,
     }
+
+    // 话题筛选
     if (searchForm.topicId && searchForm.topicId !== 0) {
       params.topicId = searchForm.topicId
     }
-    if (searchForm.keyword) {
-      params.keyword = searchForm.keyword
+
+    // ✅ 关键词搜索（ES 接口支持）
+    if (searchForm.keyword && searchForm.keyword.trim()) {
+      params.keyword = searchForm.keyword.trim()
     }
 
-    const result = await userNotePageListService(params)
+    // ✅ 从 ES 搜索（替换原来的 userNotePageListService）
+    const result = await searchNotesService(params)
 
-    if (result.data && result.data.items) {
-      const newNotes = result.data.items
+    if (result.data) {
+      const newNotes = result.data.items || []
 
       if (pageNum.value === 1) {
         notes.value = newNotes
@@ -587,28 +594,24 @@ const loadNotes = async () => {
         hasMore.value = false
       }
 
+      // 填充用户信息
       batchFillUserInfo(notes.value)
 
       // 批量检查点赞状态（一次性请求）
       const noteIds = newNotes.map((note) => note.id).filter((id) => id)
       if (noteIds.length > 0) {
         try {
-          const res = await batchCheckNoteLikedService(noteIds)
-          // 将结果合并到 likedNotes
-          Object.assign(likedNotes, res.data)
+          const [likeRes, favRes] = await Promise.all([
+            batchCheckNoteLikedService(noteIds),
+            batchCheckNoteFavoritedService(noteIds),
+          ])
+          Object.assign(likedNotes, likeRes.data)
+          Object.assign(favoritedNotes, favRes.data)
         } catch (error) {
-          console.warn('批量检查点赞状态失败:', error)
+          console.warn('批量检查状态失败:', error)
         }
       }
-      //批量检查收藏状态
-      if (noteIds.length > 0) {
-        try {
-          const res = await batchCheckNoteFavoritedService(noteIds)
-          Object.assign(favoritedNotes, res.data)
-        } catch (error) {
-          console.warn('批量检查收藏状态失败:', error)
-        }
-      }
+
       // 收集作者ID并检查关注状态
       const authorIds = [
         ...new Set(
@@ -631,7 +634,6 @@ const loadNotes = async () => {
       ]
 
       if (missingUserIds.length > 0) {
-        // 使用 Promise.all 并行加载，而不是串行
         Promise.all(missingUserIds.map((userId) => fetchUserInfo(userId))).catch((err) => {
           console.warn('加载用户信息失败:', err)
         })
