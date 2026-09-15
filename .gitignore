@@ -52,6 +52,7 @@ frontend/node_modules/
 frontend/vite-dev.err.log
 frontend/vite-dev.out.log
 *.log
-
+logs/
+uploads/
 ### Mac OS ###
 .DS_Store

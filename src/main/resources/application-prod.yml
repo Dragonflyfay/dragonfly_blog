@@ -1,0 +1,86 @@
+# ============================================
+# 生产环境配置
+# 激活方式：java -jar app.jar --spring.profiles.active=prod
+# 所有敏感信息从环境变量注入，不落盘
+# ============================================
+
+spring:
+  # ---------- 数据库 ----------
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:dragonfly_blog}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 100
+      minimum-idle: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      # 生产建议打开连接测试
+      connection-test-query: SELECT 1
+
+  # ---------- Redis ----------
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: 0
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 4
+
+  # ---------- Elasticsearch ----------
+  elasticsearch:
+    uris: http://${ES_HOST}:9200
+    connection-timeout: 5000
+    socket-timeout: 30000
+
+  # ---------- Kafka ----------
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:kafka:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+    consumer:
+      group-id: dragonfly-group-prod
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: notification:com.dragonfly.pojo.Notification
+
+# ============================================
+# JWT：生产环境不写默认值，漏配直接启动失败
+# ============================================
+jwt:
+  secret: ${JWT_SECRET}
+
+# ============================================
+# 生产环境：关闭 SQL 日志，减少 IO
+# ============================================
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+# ============================================
+# 日志级别（生产只记 WARN 以上 + 业务 INFO）
+# ============================================
+logging:
+  level:
+    root: warn
+    com.dragonfly: info
+  file:
+    name: /var/log/dragonfly/app.log
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30

@@ -243,7 +243,13 @@ const clearRegisterData = () => {
 
           <div class="login-options">
             <el-checkbox v-model="rememberMe" class="remember-checkbox">记住我</el-checkbox>
-            <el-link type="primary" underline="hover" class="forgot-link">忘记密码？</el-link>
+            <el-link
+              type="primary"
+              underline="hover"
+              class="forgot-link"
+              @click="router.push('/forgot-password')"
+              >忘记密码？</el-link
+            >
           </div>
 
           <el-form-item>

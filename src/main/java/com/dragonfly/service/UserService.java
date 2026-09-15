@@ -28,6 +28,14 @@ public interface UserService {
 
     //更新用户角色
     void updateRole(Integer userId,String role);
+    /**
+     * 按用户 ID 直接更新密码（用于 MD5 → BCrypt 平滑迁移）
+     */
+    void updatePwdById(Integer userId, String encodedPassword);
+    // 在现有接口基础上加：
+    void sendResetCode(String email);
+
+    void resetPasswordByEmail(String email, String code, String newPassword);
 
     //查询用户列表
     java.util.List<User> list();

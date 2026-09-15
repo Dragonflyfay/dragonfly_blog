@@ -1,91 +1,62 @@
-spring:
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/dragonfly_blog
-    username: root
-    password: ${MYSQL_PASSWORD}
-  data:
-      redis:
-        host: localhost
-        port: 6379
-        password: ${REDIS_PASSWORD}
-        database: 0
-        timeout: 5000ms
-        lettuce:
-          pool:
-            max-active: 8
-            max-idle: 8
-            min-idle: 0
+# ============================================
+# 公共配置（所有环境共享）
+# ============================================
 
+spring:
+  # 默认激活 dev，生产用 --spring.profiles.active=prod 覆盖
+  profiles:
+    active: dev
+
+  # 文件上传大小限制
   servlet:
     multipart:
       max-file-size: 500MB
       max-request-size: 500MB
-  elasticsearch:
-    uris: http://localhost:9200
-    connection-timeout: 5000
-    socket-timeout: 30000
-#    level:
-#          # 开发环境：只打印 SQL，不打印参数和结果
-#          com.yourpackage.mapper: DEBUG
-#  profiles:
-#    group:
-#      "dev": devServer,devDB,devSelf
-#    active: dev
-# application.yml
+
+  # 邮件配置（用户名/密码从 .env 读）
+  mail:
+    host: smtp.qq.com
+    port: 587
+    username: ${MAIL_USERNAME:1504195035@qq.com}
+    password: ${MAIL_AUTH_CODE}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
 server:
+  port: 8080
   tomcat:
     threads:
       max: 500
       min-spare: 50
 
+# ============================================
+# JWT（密钥必须外部化，公共配置只声明结构）
+# ============================================
+jwt:
+  expiration: 43200000   # 12 小时，单位毫秒
 
-  datasource:
-    hikari:
-      maximum-pool-size: 100
-
-
-  kafka:
-    bootstrap-servers: localhost:9092
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      group-id: dragonfly-group
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "*"
-        spring.json.type.mapping: notification:com.dragonfly.pojo.Notification
-
-
-
-
-
-#      通用信息  ，指定生效的多环境
-#多环境下的共性属性
-#特定环境中的配置信息和通用信息冲突了，特定环境中的配置生效
-#  profiles:
-#    active:
-#server:
-#  servlet:
-#    context-path: /aaa
-#---
-#  config:
-#    activate:
-#      on-profile:
-mybatis:
-  configuration:
-    map-underscore-to-camel-case: true #开启驼峰命名和下滑线命名转换
+# ============================================
+# MyBatis-Plus
+# ============================================
 mybatis-plus:
   mapper-locations: classpath*:/com/dragonfly/mapper/*.xml
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# ============================================
 # 搜索配置
+# ============================================
 search:
   hot-keywords:
-    ttl: 86400  # 热门搜索缓存时间（秒）
+    ttl: 86400
   search-history:
-    max-size: 10  # 每个用户最多保存的搜索历史数量
-
+    max-size: 10

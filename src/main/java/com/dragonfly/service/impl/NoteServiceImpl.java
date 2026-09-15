@@ -1,5 +1,6 @@
 package com.dragonfly.service.impl;
 
+import com.dragonfly.document.NoteDocument;
 import com.dragonfly.mapper.CommentMapper;
 import com.dragonfly.mapper.FavoriteRecordMapper;
 import com.dragonfly.mapper.LikeRecordMapper;
@@ -7,8 +8,10 @@ import com.dragonfly.mapper.NoteMapper;
 import com.dragonfly.mapper.TopicMapper;
 import com.dragonfly.pojo.Note;
 import com.dragonfly.pojo.PageBean;
+import com.dragonfly.service.NoteSearchService;
 import com.dragonfly.service.NoteService;
 import com.dragonfly.utils.ThreadLocalUtil;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +41,9 @@ public class NoteServiceImpl implements NoteService {
     private FavoriteRecordMapper favoriteRecordMapper;
     @Autowired
     private CommentMapper commentMapper;
+    @Autowired
+    private NoteSearchService noteSearchService;
+
 
     @Transactional
     @Override
@@ -66,6 +72,16 @@ public class NoteServiceImpl implements NoteService {
         // 如果笔记是已发布状态，增加话题的笔记数量
         if ("已发布".equals(note.getState()) && note.getTopicId() != null) {
             topicMapper.incrementNotesCount(note.getTopicId());
+        }
+        //同步到ES
+        if ("已发布".equals(note.getState())) {
+            try {
+                NoteDocument doc = new NoteDocument();
+                BeanUtils.copyProperties(note, doc);
+                noteSearchService.indexNote(doc);
+            } catch (Exception e) {
+                // ES 同步失败不影响主流程
+            }
         }
 
     }

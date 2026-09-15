@@ -50,6 +50,8 @@ public class LikeServiceImpl implements LikeService {
     private RedisCache redisCache;
     @Autowired
     private NotificationService notificationService;
+    @Autowired
+    private JwtUtil jwtUtil;
 
 
     /**
@@ -70,8 +72,7 @@ public class LikeServiceImpl implements LikeService {
                 HttpServletRequest request = attributes.getRequest();
                 String token = request.getHeader("Authorization");
                 if (token != null && !token.isEmpty()) {
-                    Map<String, Object> claims = JwtUtil.parseToken(token);
-                    return (Integer) claims.get("id");
+                    Map<String, Object> claims = jwtUtil.parseToken(token);
                 }
             }
         } catch (Exception e) {

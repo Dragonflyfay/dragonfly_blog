@@ -27,6 +27,8 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         //登录和注册放行
        registry.addInterceptor(loginInterceptor).excludePathPatterns("/user/login","/user/register","/upload"
+               , "/user/password/send-code",
+               "/user/password/reset"
                );
        //权限拦截器
         // 权限拦截器（验证角色）- 在登录拦截器之后执行

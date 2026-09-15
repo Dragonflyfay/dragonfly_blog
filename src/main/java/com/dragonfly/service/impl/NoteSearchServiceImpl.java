@@ -38,7 +38,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
     public void indexNote(NoteDocument document) {
         try {
             IndexResponse response = esClient.index(i -> i
-                    .index("notes")
+                    .index("note")
                     .id(document.getId().toString())
                     .document(document)
             );
@@ -58,7 +58,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
 
         try {
             BulkResponse response = esClient.bulk(b -> {
-                b.index("notes");
+                b.index("note");
                 for (NoteDocument doc : documents) {
                     b.operations(op -> op
                             .index(idx -> idx
@@ -91,7 +91,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
     public void deleteNote(Integer id) {
         try {
             esClient.delete(d -> d
-                    .index("notes")
+                    .index("note")
                     .id(id.toString())
             );
             log.info("🗑️ 删除索引: id={}", id);
@@ -106,7 +106,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
         try {
             // 用 match_all 查询后删除
             esClient.deleteByQuery(d -> d
-                    .index("notes")
+                    .index("note")
                     .query(q -> q.matchAll(m -> m))
             );
             log.info("🗑️ 清空所有索引");
@@ -120,7 +120,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
     public List<NoteDocument> search(String keyword) {
         try {
             SearchResponse<NoteDocument> response = esClient.search(s -> s
-                            .index("notes")
+                            .index("note")
                             .query(q -> q
                                     .multiMatch(m -> m
                                             .query(keyword)
@@ -170,7 +170,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
 
             // ✅ 执行搜索
             SearchResponse<NoteDocument> response = esClient.search(s -> s
-                            .index("notes")
+                            .index("note")
                             .from(from)
                             .size(pageSize)
                             .query(boolQueryBuilder._toQuery())
@@ -225,7 +225,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
             });
 
             SearchResponse<NoteDocument> response = esClient.search(s -> s
-                            .index("notes")
+                            .index("note")
                             .from(from)
                             .size(pageSize)
                             .query(boolQueryBuilder._toQuery())

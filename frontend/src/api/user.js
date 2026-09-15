@@ -49,4 +49,13 @@ export const userListService = () => {
 export const userUpdateRoleService = (data) => {
   return request.put('/user/updateRole', data)
 }
+// ============ 找回密码 ============
+// 发送验证码
+export const sendResetCodeService = (email) => {
+  return request.post('/user/password/send-code', { email })
+}
 
+// 重置密码
+export const resetPasswordByEmailService = (data) => {
+  return request.post('/user/password/reset', data)
+}

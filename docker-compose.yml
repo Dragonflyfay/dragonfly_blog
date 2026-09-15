@@ -1,4 +1,4 @@
-version: '3.8'
+# version 字段已废弃，删掉
 
 services:
   # ========== 数据库 ==========
@@ -18,6 +18,12 @@ services:
     networks:
       - dragonfly-network
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   # ========== 缓存 ==========
   redis:
@@ -29,9 +35,13 @@ services:
       - redis_data:/data
     networks:
       - dragonfly-network
-    command: redis-server --requirepass ${REDIS_PASSWORD:-}
-    environment:
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   # ========== 搜索引擎 ==========
   elasticsearch:
@@ -46,8 +56,15 @@ services:
       - "9300:9300"
     volumes:
       - es_data:/usr/share/elasticsearch/data
+      - ./docker/elasticsearch/plugins:/usr/share/elasticsearch/plugins
     networks:
       - dragonfly-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
 
   kibana:
     image: docker.elastic.co/kibana/kibana:8.11.0
@@ -57,13 +74,14 @@ services:
     ports:
       - "5601:5601"
     depends_on:
-      - elasticsearch
+      elasticsearch:
+        condition: service_healthy
     networks:
       - dragonfly-network
 
   # ========== 消息队列 ==========
   zookeeper:
-    image: confluentinc/cp-zookeeper:latest
+    image: confluentinc/cp-zookeeper:7.4.0
     container_name: dragonfly-zookeeper
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -72,40 +90,89 @@ services:
       - "2181:2181"
     networks:
       - dragonfly-network
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   kafka:
-    image: confluentinc/cp-kafka:latest
+    image: confluentinc/cp-kafka:7.4.0
     container_name: dragonfly-kafka
     depends_on:
-      - zookeeper
+      zookeeper:
+        condition: service_healthy
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # 双 listener：宿主机用 9092，容器内用 29092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_INTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     ports:
       - "9092:9092"
     networks:
       - dragonfly-network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
-    # Kafka 可视化工具
+  # ========== Kafka 可视化 ==========
   kafka-ui:
-      image: provectuslabs/kafka-ui:latest
-      container_name: kafka-ui
-      depends_on:
-        - kafka
-      ports:
-        - "8081:8080"
-      environment:
-        KAFKA_CLUSTERS_0_NAME: local
-        KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    image: provectuslabs/kafka-ui:latest
+    container_name: dragonfly-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092   # ← 容器内用 29092
+    networks:
+      - dragonfly-network                              # ← 关键修复：加网络
+
+  # ========== 应用（方案 A 时启用；方案 B 用 IDE 跑时注释掉）==========
+  # app:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   container_name: dragonfly-app
+  #   depends_on:
+  #     mysql:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #     elasticsearch:
+  #       condition: service_healthy
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #     - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:-root123}
+  #     - REDIS_PASSWORD=${REDIS_PASSWORD}
+  #     - JWT_SECRET=${JWT_SECRET}
+  #     - MAIL_USERNAME=${MAIL_USERNAME}
+  #     - MAIL_PASSWORD=${MAIL_PASSWORD}
+  #   ports:
+  #     - "8080:8080"
+  #   volumes:
+  #     - app_logs:/var/log/dragonfly
+  #   networks:
+  #     - dragonfly-network
+  #   restart: unless-stopped
 
 volumes:
   mysql_data:
   redis_data:
   es_data:
+  # app_logs:
 
 networks:
   dragonfly-network:

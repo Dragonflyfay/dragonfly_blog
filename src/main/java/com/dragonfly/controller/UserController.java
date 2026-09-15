@@ -5,6 +5,7 @@ import com.dragonfly.pojo.User;
 import com.dragonfly.service.UserService;
 import com.dragonfly.utils.JwtUtil;
 import com.dragonfly.utils.Md5Utils;
+import com.dragonfly.utils.PasswordUtils;
 import com.dragonfly.utils.ThreadLocalUtil;
 import jakarta.validation.constraints.Pattern;
 import org.hibernate.validator.constraints.URL;
@@ -35,6 +36,8 @@ public class UserController {
     private UserService userService;
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @PostMapping("/register")
     //用Spring Validation注解对参数进行校验，要求用户名和密码必须是1-15位的非空字符串
@@ -56,31 +59,61 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public Result<String> login(@Pattern(regexp = "^\\S{1,15}$") String username, @Pattern(regexp = "^\\S{5,16}$") String password) {
-        //根据用户名查询用户
+    public Result<String> login(
+            @Pattern(regexp = "^\\S{1,15}$") String username,
+            @Pattern(regexp = "^\\S{5,16}$") String password) {
+
         User loginUser = userService.findByUserName(username);
-
-
-        //判断用户是否存在
         if (loginUser == null) {
             return Result.error("用户名错误");
         }
 
-        //判断密码是否正确，loginUser对象中的密码是经过MD5加密的
-        if (Md5Utils.getMD5String(password).equals(loginUser.getPassword())) {
-            //密码正确，生成JWT令牌并返回
-            Map<String, Object> claims = new HashMap<>();
-            claims.put("id", loginUser.getId());
-            claims.put("username", loginUser.getUsername());
-            claims.put("role", loginUser.getRole());
-            String token = JwtUtil.genToken(claims);
-            //把token存储到redis 中
-            ValueOperations<String, String> operations = stringRedisTemplate.opsForValue();
-            operations.set(token,token,12, TimeUnit.HOURS);//与登录令牌一样，设置12小时有效期
-            return Result.success(token);
-        }
-        return Result.error("密码错误");
+        String storedPassword = loginUser.getPassword();
+        boolean passwordOk;
 
+        if (PasswordUtils.isBcrypt(storedPassword)) {
+            // 新用户：BCrypt 校验
+            passwordOk = PasswordUtils.matches(password, storedPassword);
+        } else {
+            // 老用户：MD5 校验（兼容存量数据）
+            passwordOk = md5LegacyCheck(password, storedPassword);
+
+            // 校验通过后自动升级为 BCrypt（平滑迁移）
+            if (passwordOk) {
+                String upgraded = PasswordUtils.encode(password);
+                userService.updatePwdById(loginUser.getId(), upgraded);
+            }
+        }
+
+        if (!passwordOk) {
+            return Result.error("密码错误");
+        }
+
+        // 生成 JWT
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", loginUser.getId());
+        claims.put("username", loginUser.getUsername());
+        claims.put("role", loginUser.getRole());
+        String token = jwtUtil.genToken(claims);
+
+        // token 存 Redis（12 小时）
+        ValueOperations<String, String> operations = stringRedisTemplate.opsForValue();
+        operations.set(token, token, 12, TimeUnit.HOURS);
+
+        return Result.success(token);
+    }
+    private boolean md5LegacyCheck(String rawPassword, String storedMd5) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
+            byte[] digest = md.digest(rawPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString().equalsIgnoreCase(storedMd5);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @GetMapping("/userInfo")
@@ -99,18 +132,17 @@ public class UserController {
     @PutMapping("/update")
     public Result update(@RequestBody @Validated User user) {//@RequestBody注解将请求体中的JSON数据映射为User对象
 
-        /*//获取当前用户名
-        Map<String,Object> map=ThreadLocalUtil.get();
-        String username=(String)map.get("username");
-        //根据用户名查询用户
-        User loginUser=userService.findByUserName(username);
-        //判断用户是否存在
-        if(loginUser==null){
-            return Result.error("用户不存在");
-        }
-        //更新用户信息
-        user.setId(loginUser.getId());*/
-        userService.update(user);
+        // 越权修复：强制用当前登录用户 ID，忽略前端传的 id
+        Map<String, Object> map = ThreadLocalUtil.get();
+        Integer currentUserId = (Integer) map.get("id");
+
+        // 字段白名单：只允许更新 nickname 和 email
+        User safeUser = new User();
+        safeUser.setId(currentUserId);
+        safeUser.setNickname(user.getNickname());
+        safeUser.setEmail(user.getEmail());
+
+        userService.update(safeUser);
         return Result.success();
     }
 

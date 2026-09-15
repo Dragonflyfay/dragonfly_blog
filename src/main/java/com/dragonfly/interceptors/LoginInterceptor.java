@@ -24,6 +24,8 @@ import java.util.Map;
 public class LoginInterceptor implements HandlerInterceptor {
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private JwtUtil jwtUtil;
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         //令牌验证
@@ -36,7 +38,7 @@ public class LoginInterceptor implements HandlerInterceptor {
             if(redisToken==null){
                 throw new RuntimeException();
             }
-            Map<String,Object> claims= JwtUtil.parseToken(token);
+            Map<String,Object> claims= jwtUtil.parseToken(token);
             //把业务数据存储到ThreadLocal中，供后续业务使用
             ThreadLocalUtil.set(claims);
 

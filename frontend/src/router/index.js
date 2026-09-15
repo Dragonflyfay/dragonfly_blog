@@ -31,6 +31,7 @@ import MeVue from '@/views/user/Me.vue' // 个人中心
 
 const routes = [
   { path: '/login', component: LoginVue },
+  { path: '/forgot-password', component: () => import('@/views/ForgotPassword.vue') },
 
   // Admin路由
   {
