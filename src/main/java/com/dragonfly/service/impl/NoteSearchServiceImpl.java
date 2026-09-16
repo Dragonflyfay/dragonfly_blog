@@ -104,15 +104,17 @@ public class NoteSearchServiceImpl implements NoteSearchService {
     @Override
     public void deleteAll() {
         try {
-            // 用 match_all 查询后删除
             esClient.deleteByQuery(d -> d
                     .index("note")
-                    .query(q -> q.matchAll(m -> m))
-            );
-            log.info("🗑️ 清空所有索引");
+                    .query(q -> q.matchAll(m -> m)));
+            log.info("🗑️ 已删除索引 note");
         } catch (IOException | ElasticsearchException e) {
-            log.error("❌ 清空索引失败: {}", e.getMessage(), e);
-            throw new RuntimeException("清空索引失败: " + e.getMessage(), e);
+            if (e.getMessage() != null && e.getMessage().contains("index_not_found_exception")) {
+                log.warn("⚠️ 索引 note 不存在，跳过删除");
+                return;
+            }
+            log.error("❌ 删除索引失败: {}", e.getMessage(), e);
+            throw new RuntimeException("删除索引失败: " + e.getMessage(), e);
         }
     }
 

@@ -217,21 +217,10 @@ public class CommentServiceImpl implements CommentService {
         commentMapper.delete(commentId);
     }
 
-    @Override
-    @Transactional
-    public void like(Integer id) {
-        Comment comment = commentMapper.findById(id);
-        if (comment == null) {
-            throw new RuntimeException("评论不存在");
-        }
-        commentMapper.incrementLikesCount(id);
-    }
 
-    @Override
-    @Transactional
-    public void unlike(Integer id) {
-        commentMapper.decrementLikesCount(id);
-    }
+
+
+
 
     @Override
     public PageBean<Comment> pageList(Integer pageNum, Integer pageSize, String keyword) {

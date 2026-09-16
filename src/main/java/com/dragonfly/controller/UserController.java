@@ -169,8 +169,12 @@ public class UserController {
         Map<String, Object> map = ThreadLocalUtil.get();
         String username = (String) map.get("username");
         User loginUser = userService.findByUserName(username);
-        //判断原密码是否正确,加密后对比
-        if (!Md5Utils.getMD5String(oldPwd).equals(loginUser.getPassword())) {
+        String stored = loginUser.getPassword();
+        boolean oldOk = PasswordUtils.isBcrypt(stored)
+                ? PasswordUtils.matches(oldPwd, stored)
+                : Md5Utils.getMD5String(oldPwd).equals(stored);
+
+        if (!oldOk) {
             return Result.error("原密码填写不正确");
         }
         //新密码和确认密码是否一致

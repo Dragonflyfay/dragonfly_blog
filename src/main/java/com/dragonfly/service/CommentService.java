@@ -23,9 +23,6 @@ public interface CommentService {
 
     void delete(Integer id);
 
-    void like(Integer id);
-
-    void unlike(Integer id);
 
     // 管理员分页查询评论
     PageBean<Comment> pageList(Integer pageNum, Integer pageSize, String keyword);

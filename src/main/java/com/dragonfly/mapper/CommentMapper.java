@@ -39,11 +39,7 @@ public interface CommentMapper {
     @Update("UPDATE comment SET status = 0, update_time = NOW() WHERE id = #{id}")
     void delete(Integer id);
 
-    @Update("UPDATE comment SET likes_count = likes_count + 1 WHERE id = #{id}")
-    void incrementLikesCount(Integer id);
 
-    @Update("UPDATE comment SET likes_count = likes_count - 1 WHERE id = #{id} AND likes_count > 0")
-    void decrementLikesCount(Integer id);
 
     @Select("SELECT COUNT(*) FROM comment WHERE note_id = #{noteId} AND status = 1")
     int countByNoteId(Integer noteId);

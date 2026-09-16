@@ -52,19 +52,6 @@ public class CommentController {
         return Result.success();
     }
 
-    // 点赞评论
-    @PostMapping("/{id}/like")
-    public Result like(@PathVariable Integer id) {
-        commentService.like(id);
-        return Result.success();
-    }
-
-    // 取消点赞评论
-    @DeleteMapping("/{id}/like")
-    public Result unlike(@PathVariable Integer id) {
-        commentService.unlike(id);
-        return Result.success();
-    }
 
     // 管理员分页查询所有评论
     @GetMapping("/page")

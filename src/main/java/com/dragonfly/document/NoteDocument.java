@@ -18,27 +18,24 @@ import java.time.LocalDateTime;
 @Data
 @Document(indexName = "note")
 public class NoteDocument {
-    @Id
-    private Integer id;
-
+    @Id private Integer id;
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
     private String title;
-
     @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
     private String content;
+    @Field(type = FieldType.Integer) private Integer topicId;
+    @Field(type = FieldType.Integer) private Integer createUser;
+    @Field(type = FieldType.Keyword) private String state;
 
-    @Field(type = FieldType.Integer)
-    private Integer topicId;
-
-    @Field(type = FieldType.Integer)
-    private Integer createUser;
-
-    @Field(type = FieldType.Keyword)
-    private String state;
-
-    @Field(type = FieldType.Date)
-    private LocalDateTime createTime;
-
-    @Field(type = FieldType.Date)
-    private LocalDateTime updateTime;
+    // ⭐ 补全这些
+    @Field(type = FieldType.Keyword) private String coverImg;
+    @Field(type = FieldType.Keyword) private String noteCategory;
+    @Field(type = FieldType.Integer) private Integer viewsCount;
+    @Field(type = FieldType.Integer) private Integer likesCount;
+    @Field(type = FieldType.Integer) private Integer commentsCount;
+    @Field(type = FieldType.Integer) private Integer favoritesCount;
+    @Field(type = FieldType.Keyword) private String createUserName;
+    @Field(type = FieldType.Keyword) private String createUserAvatar;
+    @Field(type = FieldType.Date) private LocalDateTime createTime;
+    @Field(type = FieldType.Date) private LocalDateTime updateTime;
 }

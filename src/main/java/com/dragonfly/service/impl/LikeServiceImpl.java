@@ -40,7 +40,9 @@ public class LikeServiceImpl implements LikeService {
     private static final String LIKE_COUNT_COMMENT_KEY = "like:count:comment:";
     private static final String SYNC_NOTE_IDS_KEY = "sync:note:ids";
     private static final String SYNC_COMMENT_IDS_KEY = "sync:comment:ids";
-    @Autowired
+    // 空值缓存占位符
+    private static final String NULL_CACHE_VALUE = "null";
+
     private NoteMapper noteMapper;
     @Autowired
     private CommentMapper commentMapper;
@@ -53,6 +55,19 @@ public class LikeServiceImpl implements LikeService {
     @Autowired
     private JwtUtil jwtUtil;
 
+    /**
+     * 解析Redis缓存中的点赞状态
+     */
+    private Boolean parseLikeCache(String userKey) {
+        if (!Boolean.TRUE.equals(redisCache.hasKey(userKey))) {
+            return null;
+        }
+        Object value = redisCache.get(userKey);
+        if (value == null) {
+            return null;
+        }
+        return !NULL_CACHE_VALUE.equals(value.toString());
+    }
 
     /**
      * 获取当前用户ID（优先从ThreadLocal，失败则从Token解析）
@@ -73,6 +88,7 @@ public class LikeServiceImpl implements LikeService {
                 String token = request.getHeader("Authorization");
                 if (token != null && !token.isEmpty()) {
                     Map<String, Object> claims = jwtUtil.parseToken(token);
+                    return (Integer) claims.get("id");
                 }
             }
         } catch (Exception e) {
@@ -238,9 +254,6 @@ public class LikeServiceImpl implements LikeService {
         //  5. 更新 comment 表的点赞数（从Redis读取最新值）
         if (count != null && count >= 0) {
             commentMapper.updateLikesCount(commentId, count.intValue());
-        } else {
-            // 兜底：如果Redis异常，直接减1
-            commentMapper.decrementLikesCount(commentId);
         }
         //  标记需要同步的评论ID
         redisCache.addToSet(SYNC_COMMENT_IDS_KEY, String.valueOf(commentId));
