@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -98,6 +99,24 @@ public class NoteSearchServiceImpl implements NoteSearchService {
         } catch (IOException | ElasticsearchException e) {
             log.error("❌ ES 删除失败: id={}, error={}", id, e.getMessage(), e);
             throw new RuntimeException("ES 删除失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void updateNoteFields(Integer noteId, Map<String, Object> fields) {
+        if (noteId == null || fields == null || fields.isEmpty()) {
+            return;
+        }
+        try {
+            esClient.update(u -> u
+                            .index("note")
+                            .id(noteId.toString())
+                            .doc(fields),
+                    Map.class);
+            log.debug("🔄 ES 局部更新: id={}, fields={}", noteId, fields);
+        } catch (IOException | ElasticsearchException e) {
+            // 文档不存在或 ES 异常时不影响主流程
+            log.warn("⚠️ ES 局部更新失败: id={}, fields={}, error={}", noteId, fields, e.getMessage());
         }
     }
 

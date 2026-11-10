@@ -10,6 +10,7 @@ import com.dragonfly.pojo.LikeRecord;
 import com.dragonfly.pojo.Note;
 import com.dragonfly.pojo.Notification;
 import com.dragonfly.service.LikeService;
+import com.dragonfly.service.NoteSearchService;
 import com.dragonfly.service.NotificationService;
 import com.dragonfly.utils.JwtUtil;
 import com.dragonfly.utils.RedisCache;
@@ -43,6 +44,7 @@ public class LikeServiceImpl implements LikeService {
     // 空值缓存占位符
     private static final String NULL_CACHE_VALUE = "null";
 
+    @Autowired
     private NoteMapper noteMapper;
     @Autowired
     private CommentMapper commentMapper;
@@ -52,6 +54,8 @@ public class LikeServiceImpl implements LikeService {
     private RedisCache redisCache;
     @Autowired
     private NotificationService notificationService;
+    @Autowired
+    private NoteSearchService noteSearchService;
     @Autowired
     private JwtUtil jwtUtil;
 
@@ -67,6 +71,23 @@ public class LikeServiceImpl implements LikeService {
             return null;
         }
         return !NULL_CACHE_VALUE.equals(value.toString());
+    }
+
+    /**
+     * 读取笔记当前点赞数（优先Redis计数器，缺失时回落到DB）
+     */
+    private int resolveNoteLikeCount(Integer noteId) {
+        String countKey = LIKE_COUNT_NOTE_KEY + noteId;
+        try {
+            Number cached = redisCache.get(countKey);
+            if (cached != null) {
+                return Math.max(0, cached.intValue());
+            }
+        } catch (Exception e) {
+            log.warn("读取点赞计数失败: noteId={}, err={}", noteId, e.getMessage());
+        }
+        Note note = noteMapper.findById(noteId);
+        return note != null && note.getLikesCount() != null ? Math.max(0, note.getLikesCount()) : 0;
     }
 
     /**
@@ -109,8 +130,9 @@ public class LikeServiceImpl implements LikeService {
 
         //优先查找Redis
         String userKey= LIKE_NOTE_KEY + noteId + ":" + userId;
-        if(redisCache.hasKey(userKey)){
-            return true;
+        Boolean cached = parseLikeCache(userKey);
+        if (cached != null) {
+            return cached;
         }
         //Redis没有，查数据库
         LikeRecord existing =likeRecordMapper.findByUserAndTarget(userId, 1, noteId);
@@ -120,7 +142,7 @@ public class LikeServiceImpl implements LikeService {
             return true;
         }else{
             //空值缓存
-            redisCache.set(userKey,"null",5,TimeUnit.MINUTES);
+            redisCache.set(userKey,NULL_CACHE_VALUE,5,TimeUnit.MINUTES);
             return false;
         }
 
@@ -128,17 +150,17 @@ public class LikeServiceImpl implements LikeService {
 
     @Override
     @Transactional
-    public void likeNote(Integer noteId) {
+    public int likeNote(Integer noteId) {
         Integer userId = getCurrentUserId();
 
         if (userId == null) {
             throw new RuntimeException("用户未登录");
         }
-        // 1. Redis去重：检查是否已经点赞
+        // 1. Redis去重：检查是否已经点赞（仅当缓存明确表示已点赞时才跳过）
         String userKey = LIKE_NOTE_KEY + noteId + ":" + userId;
-        if (redisCache.hasKey(userKey)) {
+        if (Boolean.TRUE.equals(parseLikeCache(userKey))) {
             log.info("用户 {} 已经点赞过笔记 {}", userId, noteId);
-            return;
+            return resolveNoteLikeCount(noteId);
         }
         // 2. 获取笔记信息（复用：初始化计数器 + 发通知）
         Note note = noteMapper.findById(noteId);
@@ -166,9 +188,12 @@ public class LikeServiceImpl implements LikeService {
         likeRecordMapper.add(likeRecord);
 
         // 7. 更新 note 表的点赞数（从Redis读取最新值）
+        int latestCount = count != null ? count.intValue() : resolveNoteLikeCount(noteId);
         if (count != null) {
-            noteMapper.updateLikesCount(noteId, count.intValue());
+            noteMapper.updateLikesCount(noteId, latestCount);
         }
+        // 7.1 同步 ES 点赞数，避免列表/搜索展示旧值
+        noteSearchService.updateNoteFields(noteId, Map.of("likesCount", latestCount));
         // ===== 发送通知 =====
         if (note != null && !note.getCreateUser().equals(userId)) {
             Notification notification = new Notification();
@@ -182,18 +207,31 @@ public class LikeServiceImpl implements LikeService {
         }
         // 8. 添加到 Redis 的同步列表
         redisCache.addToSet(SYNC_NOTE_IDS_KEY, String.valueOf(noteId));
+        return latestCount;
     }
 
     @Override
     @Transactional
-    public void unlikeNote(Integer noteId) {
+    public int unlikeNote(Integer noteId) {
         Integer userId = getCurrentUserId();
         if (userId == null) {
             throw new RuntimeException("用户未登录");
         }
 
-        // 1. 删除Redis点赞状态
+        // 0. 校验是否真的点赞过，未点赞直接返回，避免计数减成负数
         String userKey = LIKE_NOTE_KEY + noteId + ":" + userId;
+        Boolean cached = parseLikeCache(userKey);
+        boolean liked;
+        if (cached != null) {
+            liked = cached;
+        } else {
+            liked = likeRecordMapper.findByUserAndTarget(userId, 1, noteId) != null;
+        }
+        if (!liked) {
+            log.info("用户 {} 未点赞过笔记 {}，忽略取消点赞", userId, noteId);
+            return resolveNoteLikeCount(noteId);
+        }
+        // 1. 删除Redis点赞状态
         redisCache.delete(userKey);
 
         // 2. 初始化Redis计数器（若key不存在，先从DB加载，避免减到负数）
@@ -206,20 +244,28 @@ public class LikeServiceImpl implements LikeService {
         }
         // 3. 点赞数 -1
         Long count = redisCache.decrement(countKey);
+        if (count != null && count < 0) {
+            redisCache.set(countKey, 0);
+            count = 0L;
+        }
 
         //  4. 删除MySQL点赞记录
         likeRecordMapper.delete(userId, 1, noteId);
 
         //  5. 更新 note 表的点赞数（从Redis读取最新值）
-        if (count != null && count >= 0) {
-            noteMapper.updateLikesCount(noteId, count.intValue());
+        int latestCount = count != null ? count.intValue() : resolveNoteLikeCount(noteId);
+        if (count != null) {
+            noteMapper.updateLikesCount(noteId, latestCount);
         } else {
             // 如果Redis异常，直接减1
             noteMapper.decrementLikesCount(noteId);
         }
+        // 5.1 同步 ES 点赞数，避免列表/搜索展示旧值
+        noteSearchService.updateNoteFields(noteId, Map.of("likesCount", latestCount));
 
         // 标记需要同步的笔记ID
         redisCache.addToSet(SYNC_NOTE_IDS_KEY, String.valueOf(noteId));
+        return latestCount;
     }
 
 
@@ -232,8 +278,21 @@ public class LikeServiceImpl implements LikeService {
             throw new RuntimeException("用户未登录");
 
         }
-        //1.删除Redis点赞状态
+        // 0. 校验是否真的点赞过，未点赞直接返回，避免计数减成负数
         String userKey=LIKE_COMMENT_KEY+commentId+":"+userId;
+        Boolean cached = parseLikeCache(userKey);
+        boolean liked;
+        if (cached != null) {
+            liked = cached;
+        } else {
+            liked = likeRecordMapper.findByUserAndTarget(userId, 2, commentId) != null;
+        }
+        if (!liked) {
+            log.info("用户 {} 未点赞过评论 {}，忽略取消点赞", userId, commentId);
+            return;
+        }
+        //1.删除Redis点赞状态
+
         redisCache.delete(userKey);
 
         //2.初始化Redis计数器（若key不存在，先从DB加载，避免减到负数）
@@ -246,6 +305,10 @@ public class LikeServiceImpl implements LikeService {
         }
         //3.点赞数-1(Redis自减)
         Long count= redisCache.decrement(countKey);
+        if (count != null && count < 0) {
+            redisCache.set(countKey, 0);
+            count = 0L;
+        }
 
         //4.删除MySql 点赞记录
 
@@ -358,12 +421,13 @@ public class LikeServiceImpl implements LikeService {
         List<Integer> redisMissIds = new ArrayList<>();// 用于存储Redis未命中的笔记ID
         for (Integer noteId : noteIds) {
             String userKey = LIKE_NOTE_KEY + noteId + ":" + userId;
-            if(redisCache.hasKey(userKey)){
-                result.put(noteId,true);
-            }else{
+            Boolean cached = parseLikeCache(userKey);
+            if (cached != null) {
+                // 命中缓存（含空值缓存），直接使用语义值
+                result.put(noteId, cached);
+            } else {
                 redisMissIds.add(noteId);
             }
-            result.put(noteId, redisCache.hasKey(userKey));
         }
 
         //redis没有的，批量查数据库
@@ -381,7 +445,7 @@ public class LikeServiceImpl implements LikeService {
                     redisCache.set(userKey, "1", 7, TimeUnit.DAYS);
                 } else {
                     // 空值缓存，避免频繁查数据库
-                    redisCache.set(userKey, "null", 5, TimeUnit.MINUTES);
+                    redisCache.set(userKey, NULL_CACHE_VALUE, 5, TimeUnit.MINUTES);
                 }
             }
         }

@@ -11,8 +11,8 @@ import java.util.Map;
  * @date 2026/5/9 20:57
  */
 public interface LikeService {
-    void likeNote(Integer noteId);// 点赞笔记
-    void unlikeNote(Integer noteId);// 取消点赞笔记
+    int likeNote(Integer noteId);// 点赞笔记，返回最新点赞数
+    int unlikeNote(Integer noteId);// 取消点赞笔记，返回最新点赞数
     boolean isLikedNote(Integer commentId);  // 判断用户是否点赞笔记
     void unlikeComment(Integer commentId);// 取消点赞评论
     void likeComment(Integer commentId);// 点赞评论

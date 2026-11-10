@@ -8,6 +8,7 @@ import org.springframework.data.elasticsearch.client.erhlc.ElasticsearchRestTemp
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 描述：
@@ -33,6 +34,11 @@ public interface NoteSearchService {
      * 删除索引
      */
     void deleteNote(Integer id);
+
+    /**
+     * 局部更新文档字段（用于点赞/收藏/浏览等计数同步）
+     */
+    void updateNoteFields(Integer noteId, Map<String, Object> fields);
 
     /**
      * 清空所有索引

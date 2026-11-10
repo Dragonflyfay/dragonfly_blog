@@ -105,10 +105,11 @@ public class RedisCache {
     private static final String NULL_VALUE = "null";
 
     public <T> T getOrNull(String key, Class<T> clazz) {
-        String cached = redisTemplate.opsForValue().get(key).toString();
-        if (cached == null) {
+        Object raw = redisTemplate.opsForValue().get(key);
+        if (raw == null) {
             return null;
         }
+        String cached = raw.toString();
         if (NULL_VALUE.equals(cached)) {
             // 这是空值缓存，说明数据库中也没有
             return null;

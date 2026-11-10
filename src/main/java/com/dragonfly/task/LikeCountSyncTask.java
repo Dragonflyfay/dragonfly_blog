@@ -65,9 +65,10 @@ public class LikeCountSyncTask {
                 Number redisCount=redisCache.get(countKey);
 
                 if (redisCount != null) {
-                    noteMapper.updateLikesCount(noteId, redisCount.intValue());
+                    int safeCount = Math.max(0, redisCount.intValue());
+                    noteMapper.updateLikesCount(noteId, safeCount);
                     successCount++;
-                    log.debug("✅ 同步笔记 {} 点赞数: {}", noteId, redisCount);
+                    log.debug("✅ 同步笔记 {} 点赞数: {}", noteId, safeCount);
                 }else{
                     log.warn("⚠️ 笔记 {} 的点赞数在Redis中不存在", noteId);
                 }
@@ -115,10 +116,10 @@ public class LikeCountSyncTask {
                 Number countNum = redisCache.get(countKey);
 
                 if (countNum != null) {
-
-                    commentMapper.updateLikesCount(commentId, countNum.intValue());
+                    int safeCount = Math.max(0, countNum.intValue());
+                    commentMapper.updateLikesCount(commentId, safeCount);
                     successCount++;
-                    log.debug("✅ 同步评论 {} 点赞数: {}", commentId, countNum);
+                    log.debug("✅ 同步评论 {} 点赞数: {}", commentId, safeCount);
                 }
 
                 redisCache.removeFromSet(SYNC_COMMENT_IDS_KEY, idObj);

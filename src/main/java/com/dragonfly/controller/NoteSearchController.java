@@ -53,14 +53,53 @@ public class NoteSearchController {
 
         Page<NoteDocument> page = noteSearchService.search(keyword, topicId, pageNum, pageSize);
 
+        // ES 为近实时索引，点赞/评论/收藏/浏览等计数可能存在同步延迟或失败，
+        // 这里用 MySQL 的实时数据覆盖，保证刷新后计数不会回退。
+        List<NoteDocument> items = enrichWithLiveStats(page.getContent());
+
         Map<String, Object> result = new HashMap<>();
-        result.put("items", page.getContent());
+        result.put("items", items);
         result.put("total", page.getTotalElements());
         result.put("pageNum", pageNum);
         result.put("pageSize", pageSize);
         result.put("totalPages", page.getTotalPages());
 
         return Result.success(result);
+    }
+
+    /**
+     * 用 MySQL 的实时统计数据覆盖 ES 文档中的计数字段。
+     * ES 索引存在近实时刷新延迟，且点赞时的局部更新失败会被静默忽略，
+     * 直接使用 ES 的计数会导致点赞后刷新数字回退。
+     */
+    private List<NoteDocument> enrichWithLiveStats(List<NoteDocument> docs) {
+        if (docs == null || docs.isEmpty()) {
+            return docs;
+        }
+        List<Integer> ids = docs.stream()
+                .map(NoteDocument::getId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return docs;
+        }
+        try {
+            Map<Integer, Note> noteMap = noteMapper.findByIds(ids).stream()
+                    .collect(Collectors.toMap(Note::getId, n -> n, (a, b) -> a));
+            for (NoteDocument doc : docs) {
+                Note note = noteMap.get(doc.getId());
+                if (note == null) {
+                    continue;
+                }
+                if (note.getLikesCount() != null) doc.setLikesCount(note.getLikesCount());
+                if (note.getCommentsCount() != null) doc.setCommentsCount(note.getCommentsCount());
+                if (note.getFavoritesCount() != null) doc.setFavoritesCount(note.getFavoritesCount());
+                if (note.getViewsCount() != null) doc.setViewsCount(note.getViewsCount());
+            }
+        } catch (Exception e) {
+            log.warn("⚠️ 覆盖 ES 实时统计失败，沿用 ES 数据: {}", e.getMessage());
+        }
+        return docs;
     }
 
     /**
@@ -75,8 +114,10 @@ public class NoteSearchController {
 
         Page<NoteDocument> page = noteSearchService.searchWithHighlight(keyword, pageNum, pageSize);
 
+        List<NoteDocument> items = enrichWithLiveStats(page.getContent());
+
         Map<String, Object> result = new HashMap<>();
-        result.put("items", page.getContent());
+        result.put("items", items);
         result.put("total", page.getTotalElements());
         result.put("pageNum", pageNum);
         result.put("pageSize", pageSize);

@@ -1097,6 +1097,16 @@ const closeDialog = () => {
   }, 300)
 }
 
+// 将最新点赞数同步到卡片列表与详情弹窗
+const applyLikesCount = (noteId, likesCount) => {
+  notes.value.forEach((item) => {
+    if (item.id === noteId) item.likesCount = likesCount
+  })
+  if (currentNote.value && currentNote.value.id === noteId) {
+    currentNote.value.likesCount = likesCount
+  }
+}
+
 // 点赞笔记
 // 点赞笔记（带乐观更新和错误回滚）
 const toggleLike = async (note, event) => {
@@ -1110,14 +1120,11 @@ const toggleLike = async (note, event) => {
   note.likesCount = currentLiked ? Math.max(0, originalLikesCount - 1) : originalLikesCount + 1
 
   try {
-    if (currentLiked) {
-      // 取消点赞
-      await unlikeNoteService(note.id)
-      console.log(`取消点赞笔记 ${note.id} 成功`)
-    } else {
-      // 点赞
-      await likeNoteService(note.id)
-      console.log(`点赞笔记 ${note.id} 成功`)
+    const res = currentLiked ? await unlikeNoteService(note.id) : await likeNoteService(note.id)
+
+    // 用服务端返回的最新点赞数校准，避免本地乐观值与 ES/DB 不一致
+    if (typeof res?.data === 'number') {
+      applyLikesCount(note.id, res.data)
     }
   } catch (error) {
     // 请求失败，回滚状态

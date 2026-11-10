@@ -37,16 +37,16 @@ public class LikeController {
 
     // 点赞笔记
     @PostMapping("/note/{noteId}")
-    public Result likeNote(@PathVariable Integer noteId) {
-        likeService.likeNote(noteId);
-        return Result.success();
+    public Result<Integer> likeNote(@PathVariable Integer noteId) {
+        int likesCount = likeService.likeNote(noteId);
+        return Result.success(likesCount);
     }
 
     // 取消点赞笔记
     @DeleteMapping("/note/{noteId}")
-    public Result unlikeNote(@PathVariable Integer noteId) {
-        likeService.unlikeNote(noteId);
-        return Result.success();
+    public Result<Integer> unlikeNote(@PathVariable Integer noteId) {
+        int likesCount = likeService.unlikeNote(noteId);
+        return Result.success(likesCount);
     }
 
     // 检查是否点赞笔记
