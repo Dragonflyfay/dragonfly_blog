@@ -7,8 +7,8 @@
 
 | 环境变量名 | 说明 | 示例值 | 是否必需 |
 |-----------|------|--------|---------|
-| OSS_ACCESS_KEY_ID | 阿里云AccessKey ID | LTAI5t9fqrYtFiCxVgRhdcDK | 是 |
-| OSS_ACCESS_KEY_SECRET | 阿里云AccessKey Secret | yJSQUpfPlmhPsuXv9RBVq6zjLuLPCQ | 是 |
+| OSS_ACCESS_KEY_ID | 阿里云AccessKey ID | your-access-key-id | 是 |
+| OSS_ACCESS_KEY_SECRET | 阿里云AccessKey Secret | your-access-key-secret | 是 |
 | OSS_ENDPOINT | OSS访问端点 | https://oss-cn-beijing.aliyuncs.com | 否（有默认值） |
 | OSS_BUCKET_NAME | Bucket名称 | dragonfly-blog | 否（有默认值） |
 | OSS_REGION | OSS区域 | cn-beijing | 否（有默认值） |

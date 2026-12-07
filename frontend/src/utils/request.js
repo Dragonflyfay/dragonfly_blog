@@ -103,9 +103,7 @@ instance.interceptors.response.use(
         isHandling401 = false
       }, 2000)
     } else if (status === 502 || status === 503 || status === 504) {
-      ElMessage.error(
-        '无法连接后端服务，请确认 Spring Boot 已在运行（开发环境默认 http://localhost:8080）',
-      )
+      ElMessage.error('无法连接后端服务，请确认 Spring Boot 已启动')
     } else if (!err.response) {
       ElMessage.error('网络异常，请检查网络或后端是否可达')
     } else {
