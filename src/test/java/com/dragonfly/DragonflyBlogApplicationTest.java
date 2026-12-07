@@ -1,38 +1,16 @@
 package com.dragonfly;
 
-import junit.framework.Test;
-import junit.framework.TestCase;
-import junit.framework.TestSuite;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit test for simple App.
+ * 项目构建占位测试。
  */
-public class DragonflyBlogApplicationTest
-    extends TestCase
-{
-    /**
-     * Create the test case
-     *
-     * @param testName name of the test case
-     */
-    public DragonflyBlogApplicationTest(String testName )
-    {
-        super( testName );
-    }
+class DragonflyBlogApplicationTest {
 
-    /**
-     * @return the suite of tests being tested
-     */
-    public static Test suite()
-    {
-        return new TestSuite( DragonflyBlogApplicationTest.class );
-    }
-
-    /**
-     * Rigourous Test :-)
-     */
-    public void testApp()
-    {
-        assertTrue( true );
+    @Test
+    void buildSmokeTest() {
+        assertTrue(true);
     }
 }

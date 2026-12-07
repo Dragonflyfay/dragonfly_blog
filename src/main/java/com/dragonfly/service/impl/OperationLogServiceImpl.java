@@ -1,6 +1,7 @@
 package com.dragonfly.service.impl;
 
 import com.dragonfly.mapper.OperationLogMapper;
+import com.dragonfly.utils.PageUtils;
 import com.dragonfly.pojo.OperationLog;
 import com.dragonfly.service.OperationLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,8 @@ public class OperationLogServiceImpl implements OperationLogService {
 
     @Override
     public Map<String, Object> list(String operator, String module, String startDate, String endDate, Integer pageNum, Integer pageSize) {
+        pageNum = PageUtils.pageNum(pageNum);
+        pageSize = PageUtils.pageSize(pageSize);
         int offset = (pageNum - 1) * pageSize;
         List<OperationLog> items = operationLogMapper.list(operator, module, startDate, endDate, offset, pageSize);
         int total = operationLogMapper.count(operator, module, startDate, endDate);
