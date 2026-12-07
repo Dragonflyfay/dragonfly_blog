@@ -38,7 +38,7 @@ npm run format     # 对 src/ 执行 prettier
 docker compose up -d   # MySQL 8、Redis 7、Elasticsearch 8、Kibana、Zookeeper、Kafka
 ```
 
-参见 `docker-compose.yml`。注意：它挂载了 `./init.sql` 用于 MySQL 首次启动建表，但该文件在仓库中**不存在**——数据库表结构需手动创建（仅 `src/main/resources/db/` 下有部分迁移 SQL）。
+参见 `docker-compose.yml`。它挂载了 `./init.sql` 用于 MySQL 首次启动建表，`init.sql` 已包含完整 13 张表 DDL；`src/main/resources/db/` 下有增量脚本和开发种子数据 `seed_dev_data.sql`。注意 MySQL 映射到宿主 `3307`，dev 配置已对齐。
 
 ## 后端架构
 
@@ -62,7 +62,7 @@ docker compose up -d   # MySQL 8、Redis 7、Elasticsearch 8、Kibana、Zookeepe
 - Redis：`config/RedisConfig.java` 定义了 JSON 序列化的 `RedisTemplate<String,Object>`；`utils/RedisCache.java` 封装常用操作。点赞/收藏计数缓存在 Redis 中，由 `task/LikeCountSyncTask.java`（`@Scheduled` 每 5 分钟一次，另加每日凌晨全量同步）刷回 MySQL。
 - 全局异常由 `exception/GlobalExceptionHandle.java`（`@RestControllerAdvice`）处理——返回 `Result.error(msg)`，不让堆栈信息泄露。
 - 文件上传使用阿里云 OSS（`utils/AliOssUtil.java`），通过**环境变量**配置——参见 `OSS_ENV_CONFIG.md`（`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` 等）。
-- `application.yml` 连接 MySQL、Redis、Elasticsearch、Kafka 和 RabbitMQ。**已声明但尚未使用**：Elasticsearch、Kafka、RabbitMQ、WebSocket、LangChain4j 都在 `pom.xml` 中，但尚无运行时代码（`es/` 包为空；暂无 `@KafkaListener`/`KafkaTemplate`/WebSocket 用法）。
+- `application.yml` 连接 MySQL、Redis、Elasticsearch、Kafka。Elasticsearch 已用于笔记索引与搜索（`document/NoteDocument`、`service/NoteSearchService`、`controller/NoteSearchController`）；**已声明但尚未使用**：Kafka、RocketMQ、WebSocket、LangChain4j、PageHelper。`pom.xml` 中没有 RabbitMQ 依赖。
 
 ## 业务约定（中文领域取值）
 
