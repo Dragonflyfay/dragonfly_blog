@@ -18,10 +18,7 @@ public interface NoteMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     void add(Note note);
 
-    // 查询所有笔记（按用户），JOIN用户表获取发布者昵称和头像
-    @Select("SELECT n.*, COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name, u.user_pic AS create_user_avatar " +
-            "FROM note n LEFT JOIN user u ON n.create_user = u.id " +
-            "WHERE n.create_user = #{userId}")
+    // 查询所有笔记（按用户），XML 中统一使用 NoteResultMap 处理 images
     List<Note> list(Integer userId);
 
     // 根据id查询笔记（在XML中定义，使用resultMap处理images字段）
@@ -37,16 +34,7 @@ public interface NoteMapper {
     @Delete("DELETE FROM note WHERE id = #{id} ")
     void delete(Integer id);
 
-    // 分页查询笔记（可选话题、状态、用户筛选，按更新时间倒序）
-    @Select("<script>" +
-            "SELECT n.*, COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name, u.user_pic AS create_user_avatar " +
-            "FROM note n LEFT JOIN user u ON n.create_user = u.id WHERE 1=1 " +
-            "<if test='userId != null'> AND n.create_user = #{userId} </if>" +
-            "<if test='topicId != null'> AND n.topic_id = #{topicId} </if>" +
-            "<if test='state != null and state != \"\"'> AND n.state = #{state} </if>" +
-            "ORDER BY COALESCE(n.update_time, n.create_time) DESC " +
-            "LIMIT #{offset}, #{pageSize}" +
-            "</script>")
+    // 分页查询笔记（可选话题、状态、用户筛选，按更新时间倒序），XML 中统一使用 NoteResultMap
     List<Note> listByPage(@Param("userId") Integer userId,
                           @Param("topicId") Integer topicId,
                           @Param("state") String state,
@@ -68,6 +56,14 @@ public interface NoteMapper {
     List<Note> listUserPage(@Param("userId") Integer userId,@Param("topicId") Integer topicId, @Param("keyword") String keyword,  @Param("offset") Integer offset, @Param("pageSize") Integer pageSize);
     int countUserPage(@Param("topicId") Integer topicId, @Param("keyword") String keyword, @Param("userId") Integer userId);
 
+    // 增加笔记评论数（单列原子更新，避免覆盖其它字段）
+    @Update("UPDATE note SET comments_count = comments_count + 1 WHERE id = #{id}")
+    void incrementCommentsCount(Integer id);
+
+    // 按实际数量校准评论数（用于删除评论后重算）
+    @Update("UPDATE note SET comments_count = #{count} WHERE id = #{id}")
+    void updateCommentsCount(@Param("id") Integer id, @Param("count") Integer count);
+
     // 增加笔记点赞数
     @Update("UPDATE note SET likes_count = likes_count + 1 WHERE id = #{id}")
     void incrementLikesCount(Integer id);
@@ -88,14 +84,7 @@ public interface NoteMapper {
     @Update("UPDATE note SET favorites_count = favorites_count - 1 WHERE id = #{id} AND favorites_count > 0")
     void decrementFavoritesCount(Integer id);
 
-    // 根据ID列表查询笔记（带用户信息）
-    @Select("<script>" +
-            "SELECT n.*, COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name, u.user_pic AS create_user_avatar " +
-            "FROM note n LEFT JOIN user u ON n.create_user = u.id " +
-            "WHERE n.id IN " +
-            "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
-            "ORDER BY n.create_time DESC" +
-            "</script>")
+    // 根据ID列表查询笔记（带用户信息），XML 中统一使用 NoteResultMap
     List<Note> findByIds(@Param("ids") List<Integer> ids);
 
     /**
@@ -123,11 +112,7 @@ public interface NoteMapper {
     @Select("SELECT COUNT(*) FROM note WHERE DATE(create_time) = #{date}")
     int countByDate(@Param("date") LocalDate date);
     /**
-     * 查询所有已发布的笔记（用于 ES 重建索引）
+     * 查询所有已发布的笔记（用于 ES 重建索引），XML 中统一使用 NoteResultMap
      */
-    @Select("SELECT n.*, COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name, u.user_pic AS create_user_avatar " +
-            "FROM note n LEFT JOIN user u ON n.create_user = u.id " +
-            "WHERE n.state = '已发布' " +
-            "ORDER BY n.create_time DESC")
     List<Note> listAllPublished();
 }

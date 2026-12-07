@@ -7,9 +7,13 @@ import co.elastic.clients.elasticsearch.core.IndexResponse;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import com.dragonfly.document.NoteDocument;
+import com.dragonfly.mapper.NoteMapper;
+import com.dragonfly.pojo.Note;
 import com.dragonfly.service.NoteSearchService;
+import com.dragonfly.utils.PageUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +38,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor  //自动生成构造器，注入 esTemplate
 public class NoteSearchServiceImpl implements NoteSearchService {
     private final ElasticsearchClient esClient;
+    private final NoteMapper noteMapper;
 
     @Override
     public void indexNote(NoteDocument document) {
@@ -162,7 +167,9 @@ public class NoteSearchServiceImpl implements NoteSearchService {
 
     @Override
     public Page<NoteDocument> search(String keyword, Integer topicId, Integer pageNum, Integer pageSize) {
-        int from = (pageNum - 1) * pageSize;
+        int safePageNum = PageUtils.pageNum(pageNum);
+        int safePageSize = PageUtils.pageSize(pageSize);
+        int from = (safePageNum - 1) * safePageSize;
 
         try {
             // ✅ 使用 Builder 模式构建查询
@@ -193,7 +200,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
             SearchResponse<NoteDocument> response = esClient.search(s -> s
                             .index("note")
                             .from(from)
-                            .size(pageSize)
+                            .size(safePageSize)
                             .query(boolQueryBuilder._toQuery())
                             .sort(so -> so.field(f -> f
                                     .field("createTime")
@@ -220,16 +227,35 @@ public class NoteSearchServiceImpl implements NoteSearchService {
 
             long total = response.hits().total() != null ? response.hits().total().value() : 0;
 
-            return new PageImpl<>(items, PageRequest.of(pageNum - 1, pageSize), total);
+            return new PageImpl<>(items, PageRequest.of(safePageNum - 1, safePageSize), total);
         } catch (IOException | ElasticsearchException e) {
-            log.error("❌ ES 分页搜索失败: keyword={}, error={}", keyword, e.getMessage(), e);
-            return new PageImpl<>(new ArrayList<>(), PageRequest.of(0, pageSize), 0);
+            log.error("❌ ES 分页搜索失败，回退 MySQL: keyword={}, error={}", keyword, e.getMessage(), e);
+            return fallbackSearch(keyword, topicId, safePageNum, safePageSize, from);
         }
+    }
+
+    /**
+     * ES 不可用时回退 MySQL LIKE 查询，保证搜索页可用。
+     */
+    private Page<NoteDocument> fallbackSearch(String keyword, Integer topicId,
+                                              int pageNum, int pageSize, int from) {
+        List<Note> notes = noteMapper.listUserPage(null, topicId, keyword, from, pageSize);
+        int total = noteMapper.countUserPage(topicId, keyword, null);
+        List<NoteDocument> docs = notes.stream().map(note -> {
+            NoteDocument doc = new NoteDocument();
+            BeanUtils.copyProperties(note, doc);
+            doc.setCreateTime(note.getCreateTime());
+            doc.setUpdateTime(note.getUpdateTime());
+            return doc;
+        }).collect(Collectors.toList());
+        return new PageImpl<>(docs, PageRequest.of(pageNum - 1, pageSize), total);
     }
 
     @Override
     public Page<NoteDocument> searchWithHighlight(String keyword, Integer pageNum, Integer pageSize) {
-        int from = (pageNum - 1) * pageSize;
+        int safePageNum = PageUtils.pageNum(pageNum);
+        int safePageSize = PageUtils.pageSize(pageSize);
+        int from = (safePageNum - 1) * safePageSize;
 
         try {
             //  先构建查询（复用上面的逻辑）
@@ -248,7 +274,7 @@ public class NoteSearchServiceImpl implements NoteSearchService {
             SearchResponse<NoteDocument> response = esClient.search(s -> s
                             .index("note")
                             .from(from)
-                            .size(pageSize)
+                            .size(safePageSize)
                             .query(boolQueryBuilder._toQuery())
                             .highlight(h -> h
                                     .fields("title", f -> f
@@ -288,10 +314,10 @@ public class NoteSearchServiceImpl implements NoteSearchService {
 
             long total = response.hits().total() != null ? response.hits().total().value() : 0;
 
-            return new PageImpl<>(items, PageRequest.of(pageNum - 1, pageSize), total);
+            return new PageImpl<>(items, PageRequest.of(safePageNum - 1, safePageSize), total);
         } catch (IOException | ElasticsearchException e) {
-            log.error("❌ ES 高亮搜索失败: keyword={}, error={}", keyword, e.getMessage(), e);
-            return new PageImpl<>(new ArrayList<>(), PageRequest.of(0, pageSize), 0);
+            log.error("❌ ES 高亮搜索失败，回退 MySQL: keyword={}, error={}", keyword, e.getMessage(), e);
+            return fallbackSearch(keyword, null, safePageNum, safePageSize, from);
         }
     }
 }

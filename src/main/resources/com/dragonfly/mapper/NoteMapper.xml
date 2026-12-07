@@ -3,7 +3,7 @@
 <mapper namespace="com.dragonfly.mapper.NoteMapper">
 
     <!-- 用户首页分页查询 -->
-    <select id="listUserPage" resultType="com.dragonfly.pojo.Note">
+    <select id="listUserPage" resultMap="NoteResultMap">
         SELECT
             n.id, n.title, n.content, n.note_category,
             n.images, n.video, n.cover_img,
@@ -67,6 +67,62 @@
         FROM note n
                  LEFT JOIN user u ON n.create_user = u.id
         WHERE n.id = #{id}
+    </select>
+
+    <!-- 查询某个用户的全部笔记 -->
+    <select id="list" resultMap="NoteResultMap">
+        SELECT n.*,
+               COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name,
+               u.user_pic AS create_user_avatar
+        FROM note n
+                 LEFT JOIN user u ON n.create_user = u.id
+        WHERE n.create_user = #{userId}
+    </select>
+
+    <!-- 后台分页查询笔记（可按用户、话题、状态筛选） -->
+    <select id="listByPage" resultMap="NoteResultMap">
+        SELECT n.*,
+               COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name,
+               u.user_pic AS create_user_avatar
+        FROM note n
+                 LEFT JOIN user u ON n.create_user = u.id
+        WHERE 1 = 1
+        <if test="userId != null">
+            AND n.create_user = #{userId}
+        </if>
+        <if test="topicId != null">
+            AND n.topic_id = #{topicId}
+        </if>
+        <if test="state != null and state != ''">
+            AND n.state = #{state}
+        </if>
+        ORDER BY COALESCE(n.update_time, n.create_time) DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <!-- 按 ID 列表批量查询 -->
+    <select id="findByIds" resultMap="NoteResultMap">
+        SELECT n.*,
+               COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name,
+               u.user_pic AS create_user_avatar
+        FROM note n
+                 LEFT JOIN user u ON n.create_user = u.id
+        WHERE n.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY n.create_time DESC
+    </select>
+
+    <!-- 查询所有已发布笔记（用于 ES 重建索引） -->
+    <select id="listAllPublished" resultMap="NoteResultMap">
+        SELECT n.*,
+               COALESCE(NULLIF(u.nickname, ''), u.username) AS create_user_name,
+               u.user_pic AS create_user_avatar
+        FROM note n
+                 LEFT JOIN user u ON n.create_user = u.id
+        WHERE n.state = '已发布'
+        ORDER BY n.create_time DESC
     </select>
 
 </mapper>

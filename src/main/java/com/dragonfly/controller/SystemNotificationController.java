@@ -1,4 +1,6 @@
 package com.dragonfly.controller;
+import com.dragonfly.anno.LogOperation;
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Notification;
 import com.dragonfly.pojo.Result;
 import com.dragonfly.service.SystemNotificationService;
@@ -17,6 +19,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/admin/notifications")
+@RequireRole("admin")
 public class SystemNotificationController {
     @Autowired
     private SystemNotificationService notificationService;
@@ -35,6 +38,7 @@ public class SystemNotificationController {
     /**
      * 发送系统通知
      */
+    @LogOperation(module = "系统通知", action = "发送", detail = "发送系统通知")
     @PostMapping
     public Result send(@RequestBody Notification notification) {
         Map<String, Object> map = ThreadLocalUtil.get();
@@ -47,6 +51,7 @@ public class SystemNotificationController {
     /**
      * 更新系统通知
      */
+    @LogOperation(module = "系统通知", action = "修改", detail = "修改系统通知")
     @PutMapping
     public Result update(@RequestBody Notification notification) {
         Map<String, Object> map = ThreadLocalUtil.get();
@@ -59,6 +64,7 @@ public class SystemNotificationController {
     /**
      * 删除系统通知
      */
+    @LogOperation(module = "系统通知", action = "删除", detail = "删除系统通知")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Integer id) {
         notificationService.deleteSystemNotification(id);
@@ -68,6 +74,7 @@ public class SystemNotificationController {
     /**
      * 切换通知状态（发布/撤回）
      */
+    @LogOperation(module = "系统通知", action = "状态切换", detail = "发布或撤回系统通知")
     @PutMapping("/{id}/status")
     public Result toggleStatus(@PathVariable Integer id, @RequestBody Map<String, String> params) {
         String status = params.get("status");

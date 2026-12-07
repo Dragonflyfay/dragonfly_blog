@@ -1,5 +1,6 @@
 package com.dragonfly.service.impl;
 
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.NotificationMapper;
 import com.dragonfly.mapper.UserMapper;
 import com.dragonfly.pojo.Notification;
@@ -106,7 +107,7 @@ public class SystemNotificationServiceImpl implements SystemNotificationService 
                     .anyMatch(u -> u.getId().equals(notification.getUserId()));
 
             if (!userExists) {
-                throw new RuntimeException("目标用户不存在: userId=" + notification.getUserId());
+                throw new BusinessException("目标用户不存在: userId=" + notification.getUserId());
             }
 
             notification.setBatchId(null);

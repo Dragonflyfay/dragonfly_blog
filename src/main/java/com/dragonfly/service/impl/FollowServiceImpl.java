@@ -1,6 +1,7 @@
 package com.dragonfly.service.impl;
 
 import com.dragonfly.enums.NotificationType;
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.FollowMapper;
 import com.dragonfly.mapper.NotificationMapper;
 import com.dragonfly.mapper.UserMapper;
@@ -73,18 +74,18 @@ public class FollowServiceImpl implements FollowService {
     public void follow(Integer followingId) {
         Integer followerId = getCurrentUserId();
         if (followerId == null) {
-            throw new RuntimeException("请先登录");
+            throw new BusinessException("请先登录");
         }
 
         if (followerId.equals(followingId)) {
-            throw new RuntimeException("不能关注自己");
+            throw new BusinessException("不能关注自己");
         }
 
         // 检查是否已经关注过
         Follow existing = followMapper.findByUsers(followerId, followingId);
         if (existing != null) {
             if (existing.getStatus() == 1) {
-                throw new RuntimeException("已经关注过了");
+                throw new BusinessException("已经关注过了");
             } else {
                 // 重新激活关注
                 followMapper.reactivate(followerId, followingId);
@@ -121,12 +122,12 @@ public class FollowServiceImpl implements FollowService {
     public void unfollow(Integer followingId) {
         Integer followerId = getCurrentUserId();
         if (followerId == null) {
-            throw new RuntimeException("请先登录");
+            throw new BusinessException("请先登录");
         }
 
         Follow existing = followMapper.findByUsers(followerId, followingId);
         if (existing == null || existing.getStatus() == 0) {
-            throw new RuntimeException("尚未关注该用户");
+            throw new BusinessException("尚未关注该用户");
         }
 
         followMapper.delete(followerId, followingId);

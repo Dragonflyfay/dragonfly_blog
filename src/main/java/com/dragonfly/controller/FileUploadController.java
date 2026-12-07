@@ -56,7 +56,11 @@ public class FileUploadController {
             return Result.error("文件大小不能超过" + sizeLimit);
         }
 
-        String extension = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase();
+        int dotIndex = originalFilename.lastIndexOf('.');
+        if (dotIndex < 0) {
+            return Result.error("文件名缺少扩展名");
+        }
+        String extension = originalFilename.substring(dotIndex).toLowerCase();
         String fileName = UUID.randomUUID().toString() + extension;
 
         if (isImage) {

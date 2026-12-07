@@ -1,6 +1,7 @@
 package com.dragonfly.service.impl;
 
 import com.dragonfly.document.NoteDocument;
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.CommentMapper;
 import com.dragonfly.mapper.FavoriteRecordMapper;
 import com.dragonfly.mapper.LikeRecordMapper;
@@ -10,6 +11,7 @@ import com.dragonfly.pojo.Note;
 import com.dragonfly.pojo.PageBean;
 import com.dragonfly.service.NoteSearchService;
 import com.dragonfly.service.NoteService;
+import com.dragonfly.utils.PageUtils;
 import com.dragonfly.utils.ThreadLocalUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,7 +119,26 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     public Note detail(Integer id) {
-        return noteMapper.findById(id);
+        Note note = noteMapper.findById(id);
+        if (note == null) {
+            return null;
+        }
+        // 非已发布笔记只允许作者或管理员查看
+        if (!"已发布".equals(note.getState())) {
+            Map<String, Object> map = ThreadLocalUtil.get();
+            Integer userId = map == null ? null : (Integer) map.get("id");
+            String role = map == null ? null : (String) map.get("role");
+            boolean owner = userId != null && userId.equals(note.getCreateUser());
+            if (!owner && !isAdmin(role)) {
+                throw new BusinessException("没有权限查看该笔记");
+            }
+        }
+        return note;
+    }
+
+    private boolean isAdmin(String role) {
+        return role != null
+                && (role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("super_admin"));
     }
 
     @Override
@@ -126,7 +147,16 @@ public class NoteServiceImpl implements NoteService {
 
         Note oldNote = noteMapper.findById(note.getId());
         if (oldNote == null) {
-            throw new RuntimeException("要更新的笔记不存在");
+            throw new BusinessException("要更新的笔记不存在");
+        }
+
+        // 只有作者或管理员可以更新笔记
+        Map<String, Object> map = ThreadLocalUtil.get();
+        Integer currentUserId = map == null ? null : (Integer) map.get("id");
+        String role = map == null ? null : (String) map.get("role");
+        if (currentUserId == null
+                || (!currentUserId.equals(oldNote.getCreateUser()) && !isAdmin(role))) {
+            throw new BusinessException("没有权限，只能修改自己创建的笔记");
         }
 
         String oldState = oldNote.getState();
@@ -184,14 +214,12 @@ public class NoteServiceImpl implements NoteService {
 
         Note note = noteMapper.findById(id);
         if (note == null) {
-            throw new RuntimeException("笔记不存在");
+            throw new BusinessException("笔记不存在");
         }
         boolean isOwner = note.getCreateUser().equals(userId);
-        boolean isAdmin = role != null &&
-                (role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("super_admin"));
 
-        if (!isOwner && !isAdmin) {
-            throw new RuntimeException("没有权限，只能删除自己创建的笔记");
+        if (!isOwner && !isAdmin(role)) {
+            throw new BusinessException("没有权限，只能删除自己创建的笔记");
         }
 
         if ("已发布".equals(note.getState()) && note.getTopicId() != null) {
@@ -216,6 +244,8 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     public PageBean<Note> pageList(Integer pageNum, Integer pageSize, Integer topicId, String state, Integer userId) {
+        pageNum = PageUtils.pageNum(pageNum);
+        pageSize = PageUtils.pageSize(pageSize);
         Integer offset = (pageNum - 1) * pageSize;
         List<Note> notes = noteMapper.listByPage(userId, topicId, state, offset, pageSize);
         int total = noteMapper.countByFilters(userId, topicId, state);
@@ -233,6 +263,8 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     public PageBean<Note> userPageList(Integer pageNum, Integer pageSize, Integer topicId, String keyword, Integer userId) {
+        pageNum = PageUtils.pageNum(pageNum);
+        pageSize = PageUtils.pageSize(pageSize);
         Integer offset = (pageNum - 1) * pageSize;
         List<Note> notes = noteMapper.listUserPage(userId, topicId, keyword, offset, pageSize);
         int total = noteMapper.countUserPage(topicId, keyword, userId);

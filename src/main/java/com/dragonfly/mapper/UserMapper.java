@@ -46,6 +46,10 @@ public interface UserMapper {
     @Select("SELECT * FROM user")
     java.util.List<User> list();
 
+    // 登录用户可见的精简用户信息（不返回邮箱、生日、登录 IP 等敏感字段）
+    @Select("SELECT id, username, nickname, user_pic FROM user")
+    java.util.List<User> listBrief();
+
     // 增加粉丝数
     @Update("UPDATE user SET followers_count = followers_count + 1 WHERE id = #{userId}")
     void incrementFollowersCount(Integer userId);

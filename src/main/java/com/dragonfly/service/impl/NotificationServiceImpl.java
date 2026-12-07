@@ -1,6 +1,7 @@
 package com.dragonfly.service.impl;
 
 import com.dragonfly.mapper.NotificationMapper;
+import com.dragonfly.utils.PageUtils;
 import com.dragonfly.pojo.Notification;
 import com.dragonfly.pojo.PageBean;
 import com.dragonfly.service.NotificationService;
@@ -53,6 +54,8 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public PageBean<Notification> getUserNotifications(Integer userId, Integer pageNum, Integer pageSize) {
+        pageNum = PageUtils.pageNum(pageNum);
+        pageSize = PageUtils.pageSize(pageSize);
         int offset = (pageNum - 1) * pageSize;
         List<Notification> items = notificationMapper.findByUserId(userId, offset, pageSize);
         int total = notificationMapper.countByUserId(userId);

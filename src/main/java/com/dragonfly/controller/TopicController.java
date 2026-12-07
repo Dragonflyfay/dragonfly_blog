@@ -1,5 +1,7 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.LogOperation;
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Result;
 import com.dragonfly.pojo.Topic;
 import com.dragonfly.service.TopicService;
@@ -24,6 +26,8 @@ public class TopicController {
     private TopicService topicService;
     // 添加
 
+    @RequireRole("admin")
+    @LogOperation(module = "话题管理", action = "新增", detail = "新增话题")
     @PostMapping
     public Result add(@RequestBody @Validated(Topic.Add.class) Topic topic) {
         topicService.add(topic);
@@ -44,12 +48,16 @@ public class TopicController {
         return Result.success(topic);
     }
 
+    @RequireRole("admin")
+    @LogOperation(module = "话题管理", action = "修改", detail = "修改话题")
     @PutMapping
     public Result update(@RequestBody @Validated(Topic.Update.class) Topic topic) {
         topicService.update(topic);
         return Result.success();
     }
 
+    @RequireRole("admin")
+    @LogOperation(module = "话题管理", action = "删除", detail = "删除话题")
     @DeleteMapping
     public Result delete(Integer id) {
         topicService.delete(id);

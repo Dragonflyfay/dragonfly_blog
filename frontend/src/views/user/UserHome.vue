@@ -40,7 +40,7 @@ import {
   followUserService,
   unfollowUserService,
 } from '@/api/note'
-import { userInfoService, userListService } from '@/api/user.js'
+import { userInfoService, userBriefListService } from '@/api/user.js'
 import useUserInfoStore from '@/stores/userInfo.js'
 //搜索
 import { searchNotesService } from '@/api/search.js'
@@ -516,7 +516,7 @@ const loadAllUsers = async () => {
   if (fullUserListLoaded) return
 
   try {
-    const res = await userListService()
+    const res = await userBriefListService()
     if (res.data && Array.isArray(res.data)) {
       setUsersToCache(res.data)
       fullUserListLoaded = true
@@ -537,7 +537,7 @@ const fetchUserInfo = async (userId) => {
   try {
     // 这里可以调用获取单个用户信息的接口
     // 如果没有单独接口，可以重新加载用户列表
-    const res = await userListService()
+    const res = await userBriefListService()
     if (res.data && Array.isArray(res.data)) {
       setUsersToCache(res.data)
       return userInfoCache.get(userId) || null

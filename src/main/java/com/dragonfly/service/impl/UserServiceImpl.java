@@ -1,5 +1,6 @@
 package com.dragonfly.service.impl;
 
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.UserMapper;
 import com.dragonfly.pojo.User;
 import com.dragonfly.service.UserService;
@@ -100,7 +101,7 @@ public class UserServiceImpl implements UserService {
         User user = userMapper.findByEmail(email);
         if (user == null) {
             // 安全考虑：不告诉攻击者邮箱是否存在，但用户体验会差
-            throw new RuntimeException("该邮箱未注册");
+            throw new BusinessException("该邮箱未注册");
         }
 
         // 2. 60 秒内不能重复发送
@@ -109,7 +110,7 @@ public class UserServiceImpl implements UserService {
                 .setIfAbsent(limitKey, "1", 60, TimeUnit.SECONDS);
         if (Boolean.FALSE.equals(canSend)) {
             Long expire = stringRedisTemplate.getExpire(limitKey, TimeUnit.SECONDS);
-            throw new RuntimeException("发送过于频繁，请 " + expire + " 秒后重试");
+            throw new BusinessException("发送过于频繁，请 " + expire + " 秒后重试");
         }
 
         // 3. 生成 6 位随机验证码
@@ -171,14 +172,14 @@ public class UserServiceImpl implements UserService {
         String failStr = stringRedisTemplate.opsForValue().get(failKey);
         int failCount = failStr == null ? 0 : Integer.parseInt(failStr);
         if (failCount >= 5) {
-            throw new RuntimeException("验证失败次数过多，请 10 分钟后再试");
+            throw new BusinessException("验证失败次数过多，请 10 分钟后再试");
         }
 
         // 2. 从 Redis 取验证码
         String codeKey = CODE_KEY_PREFIX + email;
         String savedCode = stringRedisTemplate.opsForValue().get(codeKey);
         if (savedCode == null) {
-            throw new RuntimeException("验证码已过期，请重新获取");
+            throw new BusinessException("验证码已过期，请重新获取");
         }
 
         // 3. 比对
@@ -189,13 +190,13 @@ public class UserServiceImpl implements UserService {
                 // 第一次失败时设置过期
                 stringRedisTemplate.expire(failKey, 10, TimeUnit.MINUTES);
             }
-            throw new RuntimeException("验证码错误，还可尝试 " + (5 - failCount - 1) + " 次");
+            throw new BusinessException("验证码错误，还可尝试 " + (5 - failCount - 1) + " 次");
         }
 
         // 4. 校验用户
         User user = userMapper.findByEmail(email);
         if (user == null) {
-            throw new RuntimeException("用户不存在");
+            throw new BusinessException("用户不存在");
         }
 
         // 5. 更新密码（BCrypt）
@@ -212,6 +213,11 @@ public class UserServiceImpl implements UserService {
     @Override
     public java.util.List<User> list() {
         return userMapper.list();
+    }
+
+    @Override
+    public java.util.List<User> listBrief() {
+        return userMapper.listBrief();
     }
 
 

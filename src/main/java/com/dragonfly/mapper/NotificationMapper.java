@@ -36,38 +36,38 @@ public interface NotificationMapper {
             "END as target_title " +
             "FROM notification n " +
             "LEFT JOIN user u ON n.from_user_id = u.id " +
-            "WHERE n.user_id = #{userId} " +
+            "WHERE n.user_id = #{userId} AND (n.type != 5 OR n.status = 'published') " +
             "ORDER BY n.create_time DESC " +
             "LIMIT #{offset}, #{pageSize}")
     List<Notification> findByUserId(@Param("userId") Integer userId,
                                     @Param("offset") Integer offset,
                                     @Param("pageSize") Integer pageSize);
 
-    @Select("SELECT COUNT(*) FROM notification WHERE user_id = #{userId}")
+    @Select("SELECT COUNT(*) FROM notification WHERE user_id = #{userId} AND (type != 5 OR status = 'published')")
     int countByUserId(Integer userId);
 
-    // 统计未读通知数
-    @Select("SELECT COUNT(*) FROM notification WHERE user_id = #{userId} AND is_read = 0")
+    // 统计未读通知数（未发布的系统通知不计入）
+    @Select("SELECT COUNT(*) FROM notification WHERE user_id = #{userId} AND is_read = 0 AND (type != 5 OR status = 'published')")
     int countUnreadByUserId(Integer userId);
 
     // 标记通知为已读
     @Update("UPDATE notification SET is_read = 1 WHERE id = #{id} AND user_id = #{userId}")
     int markAsRead(@Param("id") Integer id, @Param("userId") Integer userId);
 
-    // 批量标记已读
-    @Update("UPDATE notification SET is_read = 1 WHERE user_id = #{userId} AND is_read = 0")
+    // 批量标记已读（未发布的系统通知不参与）
+    @Update("UPDATE notification SET is_read = 1 WHERE user_id = #{userId} AND is_read = 0 AND (type != 5 OR status = 'published')")
     int markAllAsRead(Integer userId);
 
     // 删除通知
     @Delete("DELETE FROM notification WHERE id = #{id} AND user_id = #{userId}")
     int deleteById(@Param("id") Integer id, @Param("userId") Integer userId);
 
-    // 删除所有已读通知
-    @Delete("DELETE FROM notification WHERE user_id = #{userId} AND is_read = 1")
+    // 删除所有已读通知（未发布的系统通知不参与）
+    @Delete("DELETE FROM notification WHERE user_id = #{userId} AND is_read = 1 AND (type != 5 OR status = 'published')")
     int deleteAllRead(Integer userId);
 
-    // 获取最近的未读通知（用于红点提示）
-    @Select("SELECT * FROM notification WHERE user_id = #{userId} AND is_read = 0 ORDER BY create_time DESC LIMIT 5")
+    // 获取最近的未读通知（用于红点提示，未发布的系统通知不展示）
+    @Select("SELECT * FROM notification WHERE user_id = #{userId} AND is_read = 0 AND (type != 5 OR status = 'published') ORDER BY create_time DESC LIMIT 5")
     List<Notification> findRecentUnread(Integer userId);
 
     /**

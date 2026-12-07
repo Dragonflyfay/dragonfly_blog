@@ -1,5 +1,6 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Note;
 import com.dragonfly.pojo.PageBean;
 import com.dragonfly.pojo.Result;
@@ -56,6 +57,7 @@ public class NoteController {
     }
 
     // 分页查询笔记（可选话题、状态、用户）
+    @RequireRole("admin")
     @GetMapping("/page")
     public Result<PageBean<Note>> pageList(
             @RequestParam(defaultValue = "1") Integer pageNum,

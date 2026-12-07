@@ -1,7 +1,9 @@
 package com.dragonfly.service.impl;
 import com.dragonfly.enums.NotificationType;
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.CommentMapper;
 import com.dragonfly.mapper.NoteMapper;
+import com.dragonfly.utils.PageUtils;
 import com.dragonfly.mapper.NotificationMapper;
 import com.dragonfly.pojo.Comment;
 import com.dragonfly.pojo.Note;
@@ -48,9 +50,7 @@ public class CommentServiceImpl implements CommentService {
 
         Note note = noteMapper.findById(comment.getNoteId());
         if (note != null) {
-            note.setCommentsCount(note.getCommentsCount() + 1);
-            note.setUpdateTime(LocalDateTime.now());
-            noteMapper.update(note);
+            noteMapper.incrementCommentsCount(comment.getNoteId());
             // 如果是回复评论，通知被回复的用户
             if (comment.getParentId() != null && comment.getParentId() > 0) {
                 //获取父评论的创建者ID
@@ -155,11 +155,11 @@ public class CommentServiceImpl implements CommentService {
 
         Comment existingComment = commentMapper.findById(comment.getId());
         if (existingComment == null) {
-            throw new RuntimeException("评论不存在");
+            throw new BusinessException("评论不存在");
         }
 
         if (!existingComment.getUserId().equals(userId)) {
-            throw new RuntimeException("只能修改自己的评论");
+            throw new BusinessException("只能修改自己的评论");
         }
 
         commentMapper.update(comment);
@@ -174,31 +174,30 @@ public class CommentServiceImpl implements CommentService {
 
         Comment comment = commentMapper.findById(id);
         if (comment == null) {
-            throw new RuntimeException("评论不存在");
+            throw new BusinessException("评论不存在");
         }
 
         Note note = noteMapper.findById(comment.getNoteId());
         if (note == null) {
-            throw new RuntimeException("笔记不存在");
+            throw new BusinessException("笔记不存在");
         }
 
         boolean isAuthor = note.getCreateUser().equals(userId);
         boolean isOwner = comment.getUserId().equals(userId);
-        boolean isAdmin = role != null && role.equals("ADMIN");
+        boolean isAdmin = role != null
+                && (role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("super_admin"));
 
         if (!isAuthor && !isOwner && !isAdmin) {
-            throw new RuntimeException("无权限删除");
+            throw new BusinessException("无权限删除");
         }
 
         // 递归删除所有子评论
         deleteCommentAndChildren(id);
 
-        if (note != null && note.getCommentsCount() > 0) {
-            // 重新计算评论数
+        if (note.getCommentsCount() != null && note.getCommentsCount() > 0) {
+            // 删除可能级联多个子评论，按实际数量单列校准
             int remainingCount = commentMapper.countByNoteId(comment.getNoteId());
-            note.setCommentsCount(remainingCount);
-            note.setUpdateTime(LocalDateTime.now());
-            noteMapper.update(note);
+            noteMapper.updateCommentsCount(comment.getNoteId(), remainingCount);
         }
     }
 
@@ -224,6 +223,8 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     public PageBean<Comment> pageList(Integer pageNum, Integer pageSize, String keyword) {
+        pageNum = PageUtils.pageNum(pageNum);
+        pageSize = PageUtils.pageSize(pageSize);
         int offset = (pageNum - 1) * pageSize;
         List<Comment> items = commentMapper.listAll(offset, pageSize, keyword);
         int total = commentMapper.countAll(keyword);

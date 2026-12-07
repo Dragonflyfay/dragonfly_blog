@@ -26,7 +26,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         //登录和注册放行
-       registry.addInterceptor(loginInterceptor).excludePathPatterns("/user/login","/user/register","/upload"
+       registry.addInterceptor(loginInterceptor).excludePathPatterns("/user/login","/user/register"
                , "/user/password/send-code",
                "/user/password/reset"
                );
@@ -35,6 +35,15 @@ public class WebConfig implements WebMvcConfigurer {
         // 注意：Spring Boot会按添加顺序执行，loginInterceptor先执行，authInterceptor后执行
         // authInterceptor只需要拦截需要权限校验的接口即可
         registry.addInterceptor(roleInterceptor)
-                .addPathPatterns("/admin/**");  // 只有admin路径需要角色验证
+                .addPathPatterns(
+                        "/admin/**",
+                        "/user/list",
+                        "/user/updateRole",
+                        "/note/page",
+                        "/comment/page",
+                        "/topic",
+                        "/topic/**",
+                        "/search/rebuild"
+                );
     }
 }

@@ -12,32 +12,31 @@ import java.io.InputStream;
 @Component
 public class AliOssUtil {
     private static final String ENDPOINT = "oss-cn-beijing.aliyuncs.com";
-    private static final EnvironmentVariableCredentialsProvider credentialsProvider;
+    private static final String BUCKET_NAME = "dragonfly-blog";
+    private static final String REGION = "cn-beijing";
+    private static final OSS OSS_CLIENT;
 
     static {
         try {
-            credentialsProvider = CredentialsProviderFactory.newEnvironmentVariableCredentialsProvider();
+            EnvironmentVariableCredentialsProvider credentialsProvider =
+                    CredentialsProviderFactory.newEnvironmentVariableCredentialsProvider();
+            ClientBuilderConfiguration clientBuilderConfiguration = new ClientBuilderConfiguration();
+            clientBuilderConfiguration.setSignatureVersion(SignVersion.V4);
+            OSS_CLIENT = OSSClientBuilder.create()
+                    .endpoint(ENDPOINT)
+                    .credentialsProvider(credentialsProvider)
+                    .clientConfiguration(clientBuilderConfiguration)
+                    .region(REGION)
+                    .build();
         } catch (com.aliyuncs.exceptions.ClientException e) {
-            throw new RuntimeException(e);
+            throw new ExceptionInInitializerError(e);
         }
     }
 
-    private static final String BUCKET_NAME = "dragonfly-blog";
-    private static final String REGION = "cn-beijing";
-
     public static String uploadFile(String objectName, InputStream inputStream) throws Exception {
-        ClientBuilderConfiguration clientBuilderConfiguration = new ClientBuilderConfiguration();
-        clientBuilderConfiguration.setSignatureVersion(SignVersion.V4);
-        OSS ossClient = OSSClientBuilder.create()
-                .endpoint(ENDPOINT)
-                .credentialsProvider(credentialsProvider)
-                .clientConfiguration(clientBuilderConfiguration)
-                .region(REGION)
-                .build();
-
         try {
             PutObjectRequest putObjectRequest = new PutObjectRequest(BUCKET_NAME, objectName, inputStream);
-            PutObjectResult result = ossClient.putObject(putObjectRequest);
+            PutObjectResult result = OSS_CLIENT.putObject(putObjectRequest);
             return "https://" + BUCKET_NAME + ".oss-" + REGION + ".aliyuncs.com/" + objectName;
         } catch (OSSException oe) {
             System.out.println("Caught an OSSException, which means your request made it to OSS, "
@@ -53,10 +52,6 @@ public class AliOssUtil {
                     + "such as not being able to access the network.");
             System.out.println("Error Message:" + ce.getMessage());
             throw ce;
-        } finally {
-            if (ossClient != null) {
-                ossClient.shutdown();
-            }
         }
     }
 }

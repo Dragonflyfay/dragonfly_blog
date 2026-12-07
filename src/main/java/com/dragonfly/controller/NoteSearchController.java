@@ -1,5 +1,6 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.document.NoteDocument;
 import com.dragonfly.mapper.NoteMapper;
 import com.dragonfly.pojo.Note;
@@ -130,6 +131,7 @@ public class NoteSearchController {
      * 重建索引（全量同步 MySQL → ES）
      * POST /search/rebuild
      */
+    @RequireRole("admin")
     @PostMapping("/rebuild")
     public Result<String> rebuildIndex() {
         try {

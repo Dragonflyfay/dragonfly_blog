@@ -1,5 +1,7 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.LogOperation;
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Result;
 import com.dragonfly.pojo.User;
 import com.dragonfly.service.UserService;
@@ -190,12 +192,21 @@ public class UserController {
 
     }
 
+    @RequireRole("admin")
     @GetMapping("/list")
     public Result<java.util.List<User>> list() {
         java.util.List<User> users = userService.list();
         return Result.success(users);
     }
 
+    // 登录用户可见的精简用户信息，用于发现页展示作者
+    @GetMapping("/brief/list")
+    public Result<java.util.List<User>> briefList() {
+        return Result.success(userService.listBrief());
+    }
+
+    @RequireRole("super_admin")
+    @LogOperation(module = "用户管理", action = "修改角色", detail = "修改用户角色")
     @PutMapping("/updateRole")
     public Result updateRole(@RequestBody Map<String,Object> params){
         Integer userId = (Integer)params.get("userId");

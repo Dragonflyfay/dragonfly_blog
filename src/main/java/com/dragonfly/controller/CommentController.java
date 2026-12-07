@@ -1,5 +1,6 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Comment;
 import com.dragonfly.pojo.PageBean;
 import com.dragonfly.pojo.Result;
@@ -54,6 +55,7 @@ public class CommentController {
 
 
     // 管理员分页查询所有评论
+    @RequireRole("admin")
     @GetMapping("/page")
     public Result<PageBean<Comment>> pageList(
             @RequestParam(defaultValue = "1") Integer pageNum,

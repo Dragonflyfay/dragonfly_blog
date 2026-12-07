@@ -1,5 +1,6 @@
 package com.dragonfly.service.impl;
 
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.FavoriteRecordMapper;
 import com.dragonfly.mapper.NoteMapper;
 import com.dragonfly.pojo.FavoriteRecord;
@@ -37,7 +38,7 @@ public class FavoriteServiceImpl implements FavoriteService {
         // 检查是否已经收藏过
         FavoriteRecord existing=favoriteRecordMapper.findByUserAndTarget(userId,1,noteId);
         if(existing != null) {
-            throw new RuntimeException("已经收藏过了");
+            throw new BusinessException("已经收藏过了");
         }
 
         // 创建收藏记录

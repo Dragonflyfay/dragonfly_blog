@@ -3,6 +3,7 @@ package com.dragonfly.service.impl;
 import com.dragonfly.controller.LikeController;
 import com.dragonfly.enums.NotificationType;
 import com.dragonfly.mapper.CommentMapper;
+import com.dragonfly.exception.BusinessException;
 import com.dragonfly.mapper.LikeRecordMapper;
 import com.dragonfly.mapper.NoteMapper;
 import com.dragonfly.mapper.NotificationMapper;
@@ -154,7 +155,7 @@ public class LikeServiceImpl implements LikeService {
         Integer userId = getCurrentUserId();
 
         if (userId == null) {
-            throw new RuntimeException("用户未登录");
+            throw new BusinessException("用户未登录");
         }
         // 1. Redis去重：检查是否已经点赞（仅当缓存明确表示已点赞时才跳过）
         String userKey = LIKE_NOTE_KEY + noteId + ":" + userId;
@@ -215,7 +216,7 @@ public class LikeServiceImpl implements LikeService {
     public int unlikeNote(Integer noteId) {
         Integer userId = getCurrentUserId();
         if (userId == null) {
-            throw new RuntimeException("用户未登录");
+            throw new BusinessException("用户未登录");
         }
 
         // 0. 校验是否真的点赞过，未点赞直接返回，避免计数减成负数
@@ -275,7 +276,7 @@ public class LikeServiceImpl implements LikeService {
     public void unlikeComment(Integer commentId) {
         Integer userId=getCurrentUserId();
         if(userId==null){
-            throw new RuntimeException("用户未登录");
+            throw new BusinessException("用户未登录");
 
         }
         // 0. 校验是否真的点赞过，未点赞直接返回，避免计数减成负数
@@ -329,7 +330,7 @@ public class LikeServiceImpl implements LikeService {
     public void likeComment(Integer commentId) {
         Integer userId = getCurrentUserId();
         if (userId == null) {
-            throw new RuntimeException("用户未登录");
+            throw new BusinessException("用户未登录");
         }
 
         // 1. Redis去重：检查是否已经点赞

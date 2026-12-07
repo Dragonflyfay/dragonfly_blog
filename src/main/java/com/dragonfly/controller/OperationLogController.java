@@ -1,5 +1,6 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Result;
 import com.dragonfly.service.OperationLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/admin/logs")
+@RequireRole("admin")
 public class OperationLogController {
 
     @Autowired

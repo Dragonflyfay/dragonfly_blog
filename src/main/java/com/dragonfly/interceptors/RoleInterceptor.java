@@ -5,6 +5,7 @@ import com.dragonfly.anno.RequireRole;
 import com.dragonfly.utils.ThreadLocalUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -20,11 +21,15 @@ public class RoleInterceptor implements HandlerInterceptor {
         // 判断当前请求是否为方法请求
         if (handler instanceof HandlerMethod) {
             HandlerMethod hm = (HandlerMethod) handler;
+            // 方法级优先，其次读取类级注解
             RequireRole requireRole = hm.getMethodAnnotation(RequireRole.class);
+            if (requireRole == null) {
+                requireRole = AnnotatedElementUtils.findMergedAnnotation(hm.getBeanType(), RequireRole.class);
+            }
 
             if (requireRole != null) {
                 Map<String, Object> userInfo = ThreadLocalUtil.get();
-                String role = (String) userInfo.get("role");
+                String role = userInfo == null ? null : (String) userInfo.get("role");
                 String requiredRole = requireRole.value();
 
                 if (role == null) {

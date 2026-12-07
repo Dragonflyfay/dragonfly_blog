@@ -40,9 +40,14 @@ export const userUpdateAvatarService = (avatarUrl) => {
 export const userUpdatePwdService = (pwdData) => {
   return request.patch('/user/updatePwd', pwdData)
 }
-// 获取用户列表
+// 获取用户列表（管理员）
 export const userListService = () => {
   return request.get('/user/list')
+}
+
+// 获取精简用户列表（登录用户，发现页展示作者）
+export const userBriefListService = () => {
+  return request.get('/user/brief/list')
 }
 
 // 更新用户角色

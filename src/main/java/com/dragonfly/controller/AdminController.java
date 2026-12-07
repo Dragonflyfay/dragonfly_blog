@@ -1,5 +1,6 @@
 package com.dragonfly.controller;
 
+import com.dragonfly.anno.RequireRole;
 import com.dragonfly.pojo.Result;
 import com.dragonfly.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/admin")
+@RequireRole("admin")
 public class AdminController {
     @Autowired
     AdminService adminService;

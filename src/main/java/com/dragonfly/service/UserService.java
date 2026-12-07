@@ -37,6 +37,9 @@ public interface UserService {
 
     void resetPasswordByEmail(String email, String code, String newPassword);
 
-    //查询用户列表
+    //查询用户列表（管理员）
     java.util.List<User> list();
+
+    //查询精简用户列表（登录用户）
+    java.util.List<User> listBrief();
 }
